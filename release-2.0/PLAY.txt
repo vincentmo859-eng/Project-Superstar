@@ -1,0 +1,11 @@
+SUPERSTAR 3D 2.0
+
+Open Superstar-3D-2.0.html in a desktop browser. Training Ground > Passing & Finishing Lab starts a live attacking drill. Retry resets the pitch.
+
+Swipe toward a point on the grass. Swipe speed and length weight the pass. Bend the stroke for spin. A longer, slower delivery into space can lift the ball. Auto reads the gesture alongside the positions of the ball and nearby players. Use Technique to practice a specific pass or shot.
+
+Tap grass to set the direction of your next touch. While a pass travels, swipe toward the next target to prepare a first-time pass or finish. One-two sends the passer looking for a return lane. Aim and time the return yourself.
+
+Manual preserves the pitch endpoint. Semi-assisted and Assisted apply progressively stronger corrections near a teammate. You can still pass into space in every setting.
+
+For iPad offline use, serve the package over HTTPS, open release-2.0/Superstar-3D-2.0.html in Safari, allow offline setup to finish, and add the page to the Home Screen. The original edition is at index.html in the package root.
