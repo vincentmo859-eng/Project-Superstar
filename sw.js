@@ -1,12 +1,12 @@
 /* Auto-generated offline Service Worker for PROJECT SUPERSTAR */
-const CACHE_NAME = "superstar-v1-1796575748668";
+const CACHE_NAME = "superstar-v1-1796577941742";
 const PRECACHE_URLS = [
   "./",
-  "./assets/index-B2kndZd6.css",
-  "./assets/index-NrXXZjE_.js",
-  "./icons/apple-touch-icon.png",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
+  "./apple-touch-icon.png",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./index-CTGpLiSj.js",
+  "./index-Dcyrr0aF.css",
   "./index.html",
   "./manifest.webmanifest"
 ];
