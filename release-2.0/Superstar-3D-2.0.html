@@ -5728,7 +5728,7 @@ function createMatchPad(app){
    knob.style.transform='translate3d('+dx/limit*radius+'px,'+dy/limit*radius+'px,0)';
    if(mag<radius*.045){state.amount=0;return;}
    state.amount=clamp((mag/radius-.045)/.955,0,1);
-   state.dx=dx/mag;state.dz=-dy/mag;
+   state.dx=-dx/mag;state.dz=-dy/mag;
  }
  zone.addEventListener('pointerdown',e=>{
    if(!active()||id!==null||e.button>0)return;
@@ -5755,7 +5755,7 @@ function createMatchPad(app){
    button.addEventListener('pointercancel',e=>end(e,false));button.addEventListener('lostpointercapture',e=>end(e,false));
    button.addEventListener('click',e=>{if(e.detail===0&&action!=='Sprint')dispatch(action,.55);});
  }
- function keyboard(){if(!active())return;const x=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),z=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown')),mag=Math.hypot(x,z);if(id===null){state.amount=mag?1:0;state.dx=mag?x/mag:0;state.dz=mag?z/mag:1;}sprint();}
+ function keyboard(){if(!active())return;const x=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),z=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown')),mag=Math.hypot(x,z);if(id===null){state.amount=mag?1:0;state.dx=mag?-x/mag:0;state.dz=mag?z/mag:1;}sprint();}
  window.addEventListener('keydown',e=>{if(!active()||/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName))return;const k=e.key.toLowerCase(),actions={q:'Switch',j:'Pass',k:'Through',l:'Shoot',u:'Lob'};if(actions[k]||['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k)){e.preventDefault();keys.add(k);keyboard();if(!e.repeat&&actions[k])dispatch(actions[k],.55);}});
  window.addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());keyboard();});
  window.addEventListener('blur',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
@@ -5764,7 +5764,7 @@ function createMatchPad(app){
 function installControls(app) {
   app.startQuickPlay=function(){
     const e=g({homeId:this.quickPlayConfig.homeId,awayId:this.quickPlayConfig.awayId,weather:this.quickPlayConfig.weather,difficulty:Number(this.quickPlayConfig.difficulty),type:'open-play',title:'Full Match',targetGoals:1});
-    e.type='open-play';e.title='FULL MATCH · 3.2';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
+    e.type='open-play';e.title='FULL MATCH · 3.2.1';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
     const shape=[[-21,-33],[-8,-35],[8,-35],[21,-33],[-17,-17],[0,-19],[17,-17],[-20,-5],[0,-2],[20,-5]];
     e.attackers=[{x:0,z:-49,role:'keeper'},...shape.map(([x,z])=>({x,z,role:'outfield'}))];
     e.defenders=shape.map(([x,z])=>({x:-x,z:-z,role:'outfield'}));
@@ -5857,7 +5857,7 @@ installPhysics(Lu,W,Z);installGestures(zu,W);installGameplay(Bu,W,Q,Z);installCo
 @media(max-height:500px){.hud-hint.pad-options{bottom:4px;padding:2px}.pad-options label{font-size:10px}}
 </style>
 <script>if(location.protocol!=="file:")document.write('<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="../apple-touch-icon.png">')</script></head>
-<body data-build="3.2-controls"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 3.2 · CONTROLS</div>
+<body data-build="3.2.1-axis-fix"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 3.2.1 · AXIS FIX</div>
   <div id="app">
     <canvas id="game-canvas" aria-label="3D Football Pitch"></canvas>
     <div id="ui-root"></div>
