@@ -5578,6 +5578,43 @@ function applyKickCurl(velocity,spin,curl,kind,distance){
  velocity.x=x*c+z*s;velocity.z=z*c-x*s;
  return spin;
 }
+function matchKickSpeed(kind,power,distance){
+ power=clamp(power,0,1);
+ if(kind==='Shoot')return 13+power*15;
+ if(kind==='Lob')return clamp(8+distance*.24+power*6,9,22);
+ if(kind==='Through')return clamp(4+distance*.30+power*6,5,22);
+ return clamp(3+distance*.30+power*5,4,19);
+}
+function keeperShotThreat(k,b,sign){
+ const vz=b.vel.z*sign,depth=b.pos.z*sign;
+ if(!b.active||vz>=-3||depth>-27)return null;
+ const t=(-51.4-depth)/vz;
+ if(t<0||t>1.45)return null;
+ const x=b.pos.x+b.vel.x*t+.5*b.spin.y*b.vel.z*.014*t*t;
+ const y=Math.max(.11,b.pos.y+b.vel.y*t-4.905*t*t);
+ if(Math.abs(x)>4.35||y>3.0)return null;
+ return {x,y,t};
+}
+function updateKeeperDives(e,dt){
+ const f=e.full,b=e.physics;
+ for(const k of f.all.filter(q=>q.keeper)){
+  k.saveCooldown=Math.max(0,(k.saveCooldown||0)-dt);
+  if(f.owner||f.restartPending){k.threatAge=0;k.saveReach=0;continue;}
+  const sign=k.team===0?1:-1,threat=keeperShotThreat(k,b,sign);
+  if(!threat){k.threatAge=0;k.saveReach=0;continue;}
+  k.threatAge=(k.threatAge||0)+dt;
+  const dx=threat.x-k.pos.x;
+  const reaction=.12+Math.max(0,3-(Number(e.scenario.difficulty)||2))*.045;
+  if(k.threatAge>=reaction&&k.saveCooldown<=0&&threat.t<.85&&(Math.abs(dx)>.45||threat.y>1.15)){
+   k.rig.triggerDive((Math.sign(dx)||1)*sign,clamp(threat.y/2.3,.15,1));
+   k.saveCooldown=1.05;k.saveReach=1;k.diveTarget=clamp(threat.x,-4.2,4.2);
+  }
+  if(k.saveReach&&k.saveCooldown>.28){
+   k.goal?.set(k.diveTarget,0,k.pos.z);
+   k.aiPace=5.4;
+  }else k.saveReach=0;
+ }
+}
 function fullKick(e,q,button,power,auto=false){
  const f=e.full,b=e.physics,sign=q.team===0?1:-1;
  if(f.done||f.delay>0||f.owner!==q||fullGap(q.pos,b.pos)>1.65||b.pos.y>1.65)return false;
@@ -5600,7 +5637,7 @@ function fullKick(e,q,button,power,auto=false){
  }
  fullOffside(e,q);f.exempt=false;f.restartPending=false;
  const u=target.clone().sub(b.pos);u.y=0;const dist=Math.max(1,u.length());u.normalize();
- const speed=shot?15+power*22:clamp(4+dist*.35+power*13,6,31);
+ const speed=matchKickSpeed(button,power,dist);
  u.multiplyScalar(speed);
  if(shot||lob){const t=clamp(dist/speed,.16,2.5);u.y=clamp((target.y-b.pos.y)/t+4.905*t,.2,lob?13:8);}
  const curve=kickCurl(b.pos,target,aim,button,power,q.foot,sign);
@@ -5770,6 +5807,7 @@ function fullTick(e,dt,Vec,Sound,pitch){
  const owner=f.owner;
  f.aiTime-=dt;
  if(f.aiTime<=0){f.aiTime=.14;planTeamAI(e,Vec);}
+ updateKeeperDives(e,dt);
  for(const q of f.all){
   q.cool=Math.max(0,(q.cool||0)-dt);
   if(q===user){
@@ -5806,7 +5844,7 @@ function fullTick(e,dt,Vec,Sound,pitch){
  if(f.review)return;
  if(!f.owner&&b.pos.y<1.3){
   const q=fullClosest(f.all.filter(a=>!(a===f.lastKicker&&f.kickGrace>0)),b.pos);
-  if(q&&fullGap(q.pos,b.pos)<(q.keeper?1.15:.66)&&b.vel.clone().sub(q.vel).length()<(q.keeper?29:12)){
+  if(q&&fullGap(q.pos,b.pos)<(q.keeper?.9:.66)&&b.vel.clone().sub(q.vel).length()<(q.keeper?10:12)){
    if(fullAcquire(e,q)){controlledBall(b,q,q.team===0?e.pad:null,dt,pitch.BALL_RADIUS);}if(f.review)return;
   }
  }
@@ -5815,14 +5853,20 @@ function fullTick(e,dt,Vec,Sound,pitch){
  f.negativePosts=negativePosts;
  let touched=null;
  b.bodies=negativePosts.concat(f.all.filter(q=>q!==f.owner&&fullGap(q.pos,b.pos)<3+b.vel.length()*dt&&!(q===f.lastKicker&&f.kickGrace>0)).map(q=>{
-  const a=q.pos.clone();a.y=.25;const top=a.clone();top.y=q.keeper?1.95:1.55;
-  return {a,b:top,vel:q.vel,r:q.keeper?.38:.24,skip:()=>q.cool>0,touch:normal=>{
+  const a=q.pos.clone();a.y=.25;const top=a.clone();top.y=q.keeper?1.95:1.55;if(q.keeper&&q.saveReach){top.x+=clamp(q.diveTarget-q.pos.x,-1.15,1.15);top.y=1.8;}
+  return {a,b:top,vel:q.vel,r:q.keeper?(q.saveReach?.64:.38):.24,skip:()=>q.cool>0,touch:normal=>{
     const speed=b.vel.clone().sub(q.vel).length();q.cool=.12;
     if(f.owner){const carrier=f.owner;const shield=b.pos.clone().sub(carrier.pos);shield.y=0;const side=q.pos.clone().sub(carrier.pos);side.y=0;
       if(q.team!==carrier.team&&(speed<4.5||shield.normalize().dot(side.normalize())<.35)){b.vel.addScaledVector(normal,.15);return true;}
       if(q.team===carrier.team)return true;
       if(speed<6){b.vel.lerp(carrier.vel,.45);return true;}
       f.owner=null;
+    }
+    if(q.keeper&&!f.owner&&Math.abs(b.pos.x)<20.16&&b.pos.z*(q.team===0?1:-1)<-36){
+      if(speed<10&&b.pos.y<1.35&&!q.saveReach){if(fullAcquire(e,q)){controlledBall(b,q,null,dt,pitch.BALL_RADIUS);return true;}}
+      const sign=q.team===0?1:-1;
+      b.vel.set(normal.x*5+(Math.sign(b.pos.x)||1)*2,Math.max(1.4,Math.abs(b.vel.y)*.35),sign*clamp(speed*.40,4,12));
+      b.spin.multiplyScalar(.25);f.lastTeam=q.team;f.offside.clear();f.offsideEvidence?.clear();fullNotice(e,'KEEPER SAVE · PARRIED');return true;
     }
     touched=q;return false;
   }};
@@ -5883,7 +5927,7 @@ function kickFromPad(engine,button,power){
     }
   }
   const dir=target.clone().sub(origin);dir.y=0;
-  const distance=dir.length(),speed=shot?22+15*power:clamp((lob?10:4)+distance*.40+power*7,4,33);
+  const distance=dir.length(),speed=matchKickSpeed(button,power,distance);
   const velocity=dir.normalize().multiplyScalar(speed);
   if(shot||lob){
     const time=clamp(distance/speed,.16,2.8);
@@ -5952,7 +5996,7 @@ function createMatchPad(app){
 function installControls(app) {
   app.startQuickPlay=function(){
     const e=g({homeId:this.quickPlayConfig.homeId,awayId:this.quickPlayConfig.awayId,weather:this.quickPlayConfig.weather,difficulty:Number(this.quickPlayConfig.difficulty),type:'open-play',title:'Full Match',targetGoals:1});
-    e.type='open-play';e.title='FULL MATCH · 3.9';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
+    e.type='open-play';e.title='FULL MATCH · 3.10';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
     const shape=[[-21,-33],[-8,-35],[8,-35],[21,-33],[-17,-17],[0,-19],[17,-17],[-20,-5],[0,-2],[20,-5]];
     e.attackers=[{x:0,z:-49,role:'keeper'},...shape.map(([x,z])=>({x,z,role:'outfield'}))];
     e.defenders=shape.map(([x,z])=>({x:-x,z:-z,role:'outfield'}));
@@ -6051,7 +6095,7 @@ installPhysics(Lu,W,Z);installGestures(zu,W);installGameplay(Bu,W,Q,Z);installCo
 @media(max-height:500px){.hud-hint.pad-options{bottom:4px;padding:2px}.pad-options label{font-size:10px}}
 </style>
 <script>if(location.protocol!=="file:")document.write('<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="../apple-touch-icon.png">')</script></head>
-<body data-build="3.9-role-ai"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 3.9 · ROLE AI</div>
+<body data-build="3.10-keeper-speed"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 3.10 · KEEPER & PACE</div>
   <div id="app">
     <canvas id="game-canvas" aria-label="3D Football Pitch"></canvas>
     <div id="ui-root"></div>
