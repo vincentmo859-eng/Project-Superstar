@@ -1,4 +1,4 @@
-const CACHE="superstar-root-3.1-stability", LAUNCH="./index.html", FILES=["./index.html","./match-3.0.html","./match-3.1.html", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png"];
+const CACHE="superstar-root-3.2-controls", LAUNCH="./index.html", FILES=["./index.html","./match-3.0.html","./match-3.1.html","./match-3.2.html", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
