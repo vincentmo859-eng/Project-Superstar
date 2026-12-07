@@ -2,6 +2,8 @@ SUPERSTAR 3D 2.0
 
 Open Superstar-3D-2.0.html in a desktop browser. Training Ground > Passing & Finishing Lab starts a live attacking drill. Retry resets the pitch.
 
+Drag the left joystick to move and aim. Hold Sprint while moving for a longer stride. Press Pass, Through, Lob or Shoot on the right. Hold and release for extra power. Press during an incoming pass to queue a first-time action.
+
 Swipe toward a point on the grass. Swipe speed and length weight the pass. Bend the stroke for spin. A longer, slower delivery into space can lift the ball. Auto reads the gesture alongside the positions of the ball and nearby players. Use Technique to practice a specific pass or shot.
 
 Tap grass to set the direction of your next touch. While a pass travels, swipe toward the next target to prepare a first-time pass or finish. One-two sends the passer looking for a return lane. Aim and time the return yourself.

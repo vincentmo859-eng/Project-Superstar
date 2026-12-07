@@ -15,11 +15,19 @@ function actor(x,z){
  const rig=new Rig({});rig.group.position.set(x,0,z);
  return {pos:rig.group.position,rig,home:v(x,0,z),homePos:v(x,0,z),vel:v(),foot:1,skill:.82,role:'mid'};
 }
-function sim(hz,tech='Ground',oneTouch=false){
+function sim(hz,tech='Ground',oneTouch=false,dribble=false){
  const e=Object.create(Engine.prototype);
  const p=actor(0,-1),runner=actor(0,9);
  Object.assign(e,{running:true,accumulator:0,simTime:0,lastTime:0,aiClock:0,stateTimer:0,mode:'training',state:'AIMING',physics:ball(0,0),attackers:[p,runner],defenders:[],activeCarrierIdx:0,stagesUsed:0,scenario:{type:'open-play'},gesture:{ballPos:v()},gk:actor(0,51),callbacks:{},renderer:{render(){}},stadium:{update(){}},replayFrames:[],_recordReplayFrame(){},_syncBallMesh(){},_updateCamera(){},_enterAimingState(){this.state='AIMING';this.gesture.incoming=false},_finishOutcome(flag,reason){throw Error(reason)}});
  const input={intent:'pass',technique:tech,target:v(0,0,10),initVel:v(0,0,9),spin:v(),powerRatio:.5};
+ if(dribble){
+   e.pad={dx:0,dz:1,amount:.85,sprint:false};
+   for(let i=0;i<hz*2;i++)e._loop(e.lastTime+1000/hz);
+   assert(e.state==='AIMING','lost ball while dribbling');
+   assert(e.physics.pos.z>4,'joystick failed to carry ball');
+   e.pad.amount=0;
+   return e.physics.pos.z;
+ }
  e._handleKickAction(input);
  let peak=0,receipt=false,maxJump=0;
  for(let i=0;i<hz*3;i++){let pos=e.physics.pos.clone();e._loop((i+1)*1000/hz);if(oneTouch && e.state==='IN_FLIGHT' && e.stagesUsed===1 && !e.queued){
@@ -50,3 +58,6 @@ let goal=ball(0,51),count=0;goal.launch(v(0,1,23),v());
 for(let i=0;i<36;i++)goal.step(1/120,{onGoal(){count++}});
 assert.equal(count,1);
 console.log('Passed one-touch, sidespin, surface and goal-line checks.');
+
+assert(Math.abs(sim(30,'Ground',false,true)-sim(120,'Ground',false,true))<1e-6);
+console.log('Verified controlled joystick dribbling across render rates.');

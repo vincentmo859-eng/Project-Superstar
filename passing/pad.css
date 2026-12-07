@@ -1,0 +1,17 @@
+.match-pad{position:fixed;inset:0;pointer-events:none;z-index:4;user-select:none;-webkit-user-select:none;--key:clamp(44px,7.5vmin,70px)}
+.match-pad[hidden]{display:none}
+.move-pad,.kick-pad button{touch-action:none;pointer-events:auto;-webkit-tap-highlight-color:transparent;border:1px solid #d9edff89;box-shadow:inset 0 0 0 2px #05101a33;background:#0e1d2f99;color:white}
+.move-pad{position:absolute;width:clamp(94px,19vmin,160px);aspect-ratio:1;border-radius:50%;left:max(3vw,env(safe-area-inset-left));bottom:max(4vh,env(safe-area-inset-bottom));display:grid;place-items:center}
+.move-pad span{width:41%;height:41%;border-radius:50%;background:#e9f3fbbc;box-shadow:0 2px 9px #0005;pointer-events:none}
+.kick-pad{position:absolute;right:max(3vw,env(safe-area-inset-right));bottom:max(3vh,env(safe-area-inset-bottom));display:grid;align-items:center;justify-items:center;grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(2,var(--key));gap:4px}
+.kick-pad button{width:100%;aspect-ratio:1;border-radius:50%;font:bold clamp(10px,1.6vmin,15px) system-ui;text-transform:uppercase;position:relative;overflow:hidden}
+.kick-pad [data-action="Shoot"]{grid-column:3;grid-row:1;border-color:#ffd17f;background:#785529b8}
+.kick-pad [data-action="Through"]{grid-column:2;grid-row:1}
+.kick-pad [data-action="Pass"]{grid-column:2;grid-row:2;border-color:#98e4c7;background:#225d4ab8}
+.kick-pad [data-action="Sprint"]{grid-column:3;grid-row:2}
+.kick-pad [data-action="Lob"]{grid-column:1;grid-row:2}
+.kick-pad .held{box-shadow:inset 0 0 0 3px #fff;background:#1c766f}
+.kick-pad .held:not([data-action="Sprint"])::after{content:'';position:absolute;left:0;bottom:13%;height:3px;background:white;animation:kick-charge .65s linear forwards}
+@keyframes kick-charge{from{width:0}to{width:100%}}
+.hud-hint.pad-options{position:absolute;bottom:max(2vh,8px);left:50%;transform:translateX(-50%);width:max-content;max-width:38vw;pointer-events:auto}
+@media(max-height:500px){.hud-hint.pad-options{bottom:4px;padding:2px}.pad-options label{font-size:10px}}

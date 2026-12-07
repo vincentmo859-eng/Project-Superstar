@@ -2,7 +2,7 @@ function installGameplay(Engine,Vec,Sound,pitch) {
   const proto=Engine.prototype, load=proto.loadScenario, aim=proto._enterAimingState, originalUpdate=proto._update;
   const h=1/120;
   proto.loadScenario=function(scenario,opts){
-    this.windup=null;this.queued=null;this.returnRunner=null;this.touchTarget=null;
+    this.pad?.reset();this.windup=null;this.queued=null;this.returnRunner=null;this.touchTarget=null;
     this.aiClock=0;this.accumulator=0;this.receiver=null;this.replayClock=0;this.gesture.incoming=false;
     load.call(this,scenario,opts);
     this.physics.bodies=[];
@@ -23,7 +23,7 @@ function installGameplay(Engine,Vec,Sound,pitch) {
       this.queued=action;return;
     }
     if(this.state!=='AIMING')return;
-    this.windup={action,elapsed:0,started:false};this.touchTarget=null;
+    this.attackers[this.activeCarrierIdx].kickFoot=null;this.windup={action,elapsed:0,started:false};this.touchTarget=null;
     this.state='WINDUP';this.gesture.enabled=false;
   };
   function release(e,p,action,first){
@@ -112,14 +112,30 @@ function installGameplay(Engine,Vec,Sound,pitch) {
     const colliders=[];
     for(const q of e.attackers){
       if(flight)colliders.push(body(e,q,'attack'));
-      if(q!==p||flight){
+      const steer=e.pad?.amount>0 && !setPiece && !e.windup && (flight?q===e.receiver:q===p);
+      if(steer){
+        const pad=e.pad, speed=(pad.sprint?7.3:4.5)*pad.amount;
+        movePlayer(q,q.pos.x+pad.dx*3,q.pos.z+pad.dz*3,speed,dt,Vec);
+        if(!flight){
+          e.touchTarget=null;
+          const gap=Math.hypot(b.pos.x-q.pos.x,b.pos.z-q.pos.z);
+          if(gap<.91 && b.pos.y<.5 && !q.cool){
+            const lead=pad.sprint?.62:.38;
+            const vx=q.vel.x+(q.pos.x+pad.dx*lead-b.pos.x)*4;
+            const vz=q.vel.z+(q.pos.z+pad.dz*lead-b.pos.z)*4;
+            const impulse=new Vec(vx-b.vel.x,0,vz-b.vel.z).clampLength(0,4.5);
+            b.vel.add(impulse);b.active=true;q.cool=pad.sprint?.16:.11;
+          }
+        }
+      } else if(q!==p||flight){
         if(q.goal&&(!setPiece||flight))movePlayer(q,q.goal.x,q.goal.z,q===e.receiver?7.1:4.1,dt,Vec);
       } else {
         const w=e.windup;
-        const dir=w?w.action.target.clone().sub(b.pos):e.touchTarget?e.touchTarget.clone().sub(b.pos):b.pos.clone().sub(q.pos);
+        const dir=w?w.action.target.clone().sub(b.pos):e.touchTarget?e.touchTarget.clone().sub(b.pos):new Vec(Math.sin(q.rig.group.rotation.y),0,Math.cos(q.rig.group.rotation.y));
         dir.y=0;if(!dir.lengthSq())dir.z=1;dir.normalize();
         if(w?.action.technique==='Backheel')dir.multiplyScalar(-1);
-        const foot=q.kickFoot=w?(dir.x*Math.cos(q.rig.group.rotation.y)-dir.z*Math.sin(q.rig.group.rotation.y)>.38?-1:q.foot):q.foot;
+        if(w && q.kickFoot==null)q.kickFoot=dir.x*Math.cos(q.rig.group.rotation.y)-dir.z*Math.sin(q.rig.group.rotation.y)>.38?-1:q.foot;
+        const foot=w?q.kickFoot:q.foot;
         const x=b.pos.x-dir.x*.28+dir.z*.125*foot, z=b.pos.z-dir.z*.28-dir.x*.125*foot;
         movePlayer(q,x,z,w?5.5:4.5,dt,Vec,Math.atan2(dir.x,dir.z));
         if(!w && e.touchTarget && q.pos.distanceTo(b.pos)<.72 && !q.cool && b.pos.y<.5){

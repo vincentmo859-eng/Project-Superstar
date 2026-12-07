@@ -1,4 +1,4 @@
-const cacheName = 'superstar-passing-2.0.1';
+const cacheName = 'superstar-passing-2.1.0';
 const launch = './Superstar-3D-2.0.html';
 const files = [launch, './manifest.webmanifest', '../icon-192.png', '../icon-512.png', '../apple-touch-icon.png'];
 self.addEventListener('install', event => {

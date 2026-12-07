@@ -14,6 +14,10 @@ def patch(old,new):
     if js.count(old)!=1: raise ValueError('Unexpected base build at '+old[:80])
     js=js.replace(old,new)
 
+# Integrate stride phase from elapsed time to avoid snapping when running speed changes.
+patch('let e=6.5+Math.min(8,t*1.15),n=this.animTime*e,','let n=this.stridePhase,')
+patch('if(this.animTime+=e,this.kickTimer>0', 'if(this.stridePhase=((this.stridePhase||0)+e*(6.5+Math.min(8,t*1.15)))%(2*Math.PI),this.animTime+=e,this.kickTimer>0')
+patch('-Math.sign(t.x||1)*3.2','-Math.tanh(t.x/6)*3.2')
 # Preserve the original scene, career, input raycasts, animation rigs and competition flows.
 patch('this.defenders[0]&&this.defenders[0].rig.triggerKick(`kick`),this.physics.launch(r,','this.physics.launch(r,')
 patch('BALL_RADIUS:.16','BALL_RADIUS:.11')
@@ -23,13 +27,13 @@ patch('window.removeEventListener(`pointercancel`,this._onUp)', 'window.removeEv
 patch('this.mode===`keeper-dive`?this._resolveKeeperDive()', 'this.points.push(this._extractPoint(e)),this.mode===`keeper-dive`?this._resolveKeeperDive()')
 patch('let t={targets:{type:', 'let t={passing:{type:`open-play`,title:`Passing & Finishing Lab`,stat:`passing`},targets:{type:')
 patch('[{id:`targets`,name:`Top-Bins Targets`', '[{id:`passing`,name:`Passing & Finishing Lab`,desc:`Try every delivery against live defenders. Tap grass to steer your first touch or swipe during flight for a first-time finish.`,badge:`2.0`},{id:`targets`,name:`Top-Bins Targets`')
-extension='\n'.join((src/file).read_text() for file in ['physics.js','gestures.js','movement.js','gameplay.js','controls.js'])
+extension='\n'.join((src/file).read_text() for file in ['physics.js','gestures.js','movement.js','gameplay.js','pad.js','controls.js'])
 patch('Gu.init(),document.addEventListener', ';(()=>{'+extension+'\ninstallPhysics(Lu,W,Z);installGestures(zu,W);installGameplay(Bu,W,Q,Z);installControls(Gu);})();Gu.init(),document.addEventListener')
 # Standalone files run directly. Hosted copies register their own scoped offline shell.
 patch('`serviceWorker`in navigator&&window.addEventListener',
       'location.protocol!=="file:"&&`serviceWorker`in navigator&&window.addEventListener')
 html=html.replace(bundle[0],'<script type="module">'+js.replace('</script','<\\/script')+'</script>')
-html=html.replace(css[0],'<style>'+(root/css[1]).read_text()+'</style>')
+html=html.replace(css[0],'<style>'+(root/css[1]).read_text()+(src/'pad.css').read_text()+'</style>')
 html=re.sub(r'  <link rel="(?:manifest|apple-touch-icon|icon)"[^>]*>\n','',html)
 html=html.replace('PROJECT SUPERSTAR — Road to Glory','SUPERSTAR 3D 2.0 — Passing &amp; Finishing')
 release=root/'release-2.0'
