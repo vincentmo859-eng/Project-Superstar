@@ -5105,6 +5105,11 @@ function readPlay(e,Vec){
       if(lateness===0)break;
     }
   }
+  if(flight && e.manualReceiver && e.simTime<e.switchUntil){
+    receiver=e.manualReceiver;
+    e.meet=origin.clone().addScaledVector(ball.vel,.30);e.meet.y=0;
+    e.meet.x=clamp(e.meet.x,-33,33);e.meet.z=clamp(e.meet.z,-52,52);
+  }
   e.receiver=receiver;
   const line=Math.max(origin.z,...e.defenders.filter(d=>d.role!=='wall').map(d=>d.pos.z));
   for(const [i,p] of e.attackers.entries()){
@@ -5141,8 +5146,49 @@ function readPlay(e,Vec){
 function installGameplay(Engine,Vec,Sound,pitch) {
   const proto=Engine.prototype, load=proto.loadScenario, aim=proto._enterAimingState, originalUpdate=proto._update;
   const h=1/120;
+  const oldCamera=proto._updateCamera;
+  proto._updateCamera=function(dt){
+    if(this.mode==='showcase'||!['AIMING','WINDUP','IN_FLIGHT'].includes(this.state)||(!this.stagesUsed&&['penalty','free-kick'].includes(this.scenario?.type)))return oldCamera.call(this,dt);
+    const b=this.physics.pos, q=(this.state==='IN_FLIGHT'?this.receiver:null)||this.attackers[this.activeCarrierIdx];
+    const pos=q?.pos||b, span=Math.hypot(pos.x-b.x,pos.z-b.z), v=this.physics.vel;
+    const focus=b.clone().lerp(pos,.43);focus.x+=clamp(v.x*.23,-5,5);focus.z+=clamp(v.z*.23,-5,5);
+    const style=this.settings.cameraStyle||'broadcast';
+    const base=style==='action'?19:style==='tactical'?31:25;
+    const aspect=Math.max(.6,this.camera.aspect||1);
+    const height=base+Math.min(45,span*.95/Math.min(1,aspect));
+    const target=new Vec(focus.x,height,focus.z-height*.72);
+    const look=new Vec(focus.x,Math.min(3,b.y*.22),focus.z+1);
+    const a=1-Math.exp(-Math.max(0,dt)*5);
+    this.camPos.lerp(target,a);this.camLook.lerp(look,a);this.camera.position.copy(this.camPos);this.camera.lookAt(this.camLook);
+    this.shakeTime=0;
+  };
+  proto.switchPlayer=function(){
+    if(!['AIMING','IN_FLIGHT'].includes(this.state)||this.attackers.length<2)return;
+    if(this.lastSwitch!=null&&this.simTime-this.lastSwitch<.2)return;
+    this.lastSwitch=this.simTime;
+    const current=this.state==='IN_FLIGHT'?(this.receiver||this.attackers[this.activeCarrierIdx]):this.attackers[this.activeCarrierIdx];
+    const target=this.physics.pos.clone().addScaledVector(this.physics.vel,.35);target.y=0;
+    const next=this.attackers.filter(q=>q!==current).sort((a,b)=>a.pos.distanceToSquared(target)-b.pos.distanceToSquared(target))[0];
+    if(!next)return;
+    this.state='IN_FLIGHT';this.stateTimer=.5;this.manualReceiver=next;this.receiver=next;this.switchUntil=this.simTime+3;
+    this.queued=null;this.touchTarget=null;this.meet=target;this.aiClock=0;this.gesture.enabled=true;this.gesture.incoming=true;
+    this.attackers.forEach(q=>q.rig.setRing(q===next));
+  };
+  function resolveContacts(all,dt){
+    for(let pass=0;pass<3;pass++)for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){
+      const a=all[i],b=all[j];if(!a.vel||!b.vel)continue;
+      let x=b.pos.x-a.pos.x,z=b.pos.z-a.pos.z,d=Math.hypot(x,z);
+      if(d>=.68)continue;
+      if(d<1e-5){x=1;z=0;d=1e-5;}else{x/=d;z/=d;}
+      const correction=Math.min(.09,Math.max(0,.68-d-.012)*.45);
+      a.pos.x-=x*correction;a.pos.z-=z*correction;b.pos.x+=x*correction;b.pos.z+=z*correction;
+      const closing=(b.vel.x-a.vel.x)*x+(b.vel.z-a.vel.z)*z;
+      if(closing<0){const impulse=-closing*.52;a.vel.x-=x*impulse;a.vel.z-=z*impulse;b.vel.x+=x*impulse;b.vel.z+=z*impulse;}
+    }
+    for(const q of all){q.pos.x=clamp(q.pos.x,-33.7,33.7);q.pos.z=clamp(q.pos.z,-52.2,52.2);}
+  }
   proto.loadScenario=function(scenario,opts){
-    this.pad?.reset();this.windup=null;this.queued=null;this.returnRunner=null;this.touchTarget=null;
+    this.pad?.reset();this.manualReceiver=null;this.switchUntil=0;this.windup=null;this.queued=null;this.returnRunner=null;this.touchTarget=null;
     this.aiClock=0;this.accumulator=0;this.receiver=null;this.replayClock=0;this.gesture.incoming=false;
     load.call(this,scenario,opts);
     this.physics.bodies=[];
@@ -5175,7 +5221,7 @@ function installGameplay(Engine,Vec,Sound,pitch) {
     u.applyAxisAngle(new Vec(0,1,0),miss).addScaledVector(p.vel,.32);
     if(first)u.addScaledVector(b.vel,.12*(1-p.skill));
     b.launch(u,action.spin);e.stagesUsed++;e.lastActionMeta={...action,speedKmh:Math.round(u.length()*3.6)};
-    e.returnRunner=action.technique==='One-two'?p:null;
+    e.manualReceiver=null;e.switchUntil=0;e.returnRunner=action.technique==='One-two'?p:null;
     e.touchTarget=null;e.windup=null;e.queued=null;e.state='IN_FLIGHT';e.stateTimer=0;
     e.aiClock=0;e.replayClock=0;e.replayFrames=[];p.cool=.28;e.gkSaved=false;e.gkHasDived=false;
     e.attackers.forEach(q=>q.rig.setRing(false));Sound.playKick(action.powerRatio);
@@ -5216,7 +5262,7 @@ function installGameplay(Engine,Vec,Sound,pitch) {
     b.vel.addScaledVector(p.vel,.7).addScaledVector(away,.45+speed*.035);
     if(b.pos.y>.85){b.vel.y=-Math.max(.8,b.pos.y*1.3);p.rig.torso.rotation.x=-.25;}
     if(quality>.52 && b.vel.clone().sub(p.vel).length()<5.2){
-      e.activeCarrierIdx=e.attackers.indexOf(p);e.aerialArrival=b.pos.y>.72;e.queued=null;e._enterAimingState();e.aiClock=0;
+      e.manualReceiver=null;e.switchUntil=0;e.activeCarrierIdx=e.attackers.indexOf(p);e.aerialArrival=b.pos.y>.72;e.queued=null;e._enterAimingState();e.aiClock=0;
     }
     return true;
   }
@@ -5228,7 +5274,7 @@ function installGameplay(Engine,Vec,Sound,pitch) {
     return {a,b:top,vel:p.vel,r:team==='keeper'&&p.rig.animState==='dive'?.76:.29,
       skip:()=>p.cool>0,
       touch:normal=>{
-        if(team==='attack')return arrival(e,p,normal);
+        if(team==='attack'){if(e.state!=='IN_FLIGHT')return false;return arrival(e,p,normal);}
         const speed=b.vel.clone().sub(p.vel).length();p.cool=.18;
         if(team==='keeper')e.gkSaved=true;
         if(speed<4.2 && b.pos.y<1.2){
@@ -5311,7 +5357,10 @@ function installGameplay(Engine,Vec,Sound,pitch) {
       }
       movePlayer(k,x,k.pos.z,flight?4.8:2,dt,Vec,Math.PI);k.rig.update(dt,0);
     }
-    b.bodies=colliders;
+    if(!setPiece||flight)resolveContacts(all,dt);
+    // Rebuild capsules after positional correction, so contacts use actual positions.
+    b.bodies=[...e.attackers.filter(q=>flight||q!==p).map(q=>body(e,q,'attack')),...e.defenders.filter(q=>!setPiece||flight).map(q=>body(e,q,'defence')),...(e.gk?[body(e,e.gk,'keeper')]:[])];
+    if(flight)e.attackers.forEach(q=>q.rig.setRing(q===e.receiver));
     if(e.windup){
       const w=e.windup;
       if(!w.started && Math.hypot(p.pos.x-b.pos.x,p.pos.z-b.pos.z)<.56){
@@ -5371,6 +5420,7 @@ function installGameplay(Engine,Vec,Sound,pitch) {
 
 // Joystick input is relative to the current camera, with a radial dead zone.
 function kickFromPad(engine,button,power){
+  if(button==='Switch'){engine.switchPlayer();return;}
   if(!['AIMING','IN_FLIGHT'].includes(engine.state))return;
   const incoming=engine.state==='IN_FLIGHT', player=(incoming&&engine.receiver)||engine.attackers[engine.activeCarrierIdx];
   if(!player)return;
@@ -5409,7 +5459,7 @@ function kickFromPad(engine,button,power){
 }
 function createMatchPad(app){
   const root=document.createElement('div');root.className='match-pad';
-  root.innerHTML='<div class="move-pad" aria-label="Movement joystick"><span></span></div><div class="kick-pad">'+['Lob','Shoot','Through','Pass','Sprint'].map(n=>'<button type="button" data-action="'+n+'">'+n+'</button>').join('')+'</div>';
+  root.innerHTML='<div class="move-pad" aria-label="Movement joystick"><span></span></div><div class="kick-pad">'+['Switch','Lob','Shoot','Through','Pass','Sprint'].map(n=>'<button type="button" data-action="'+n+'">'+n+'</button>').join('')+'</div>';
   document.body.append(root);
   const stick=root.querySelector('.move-pad'),knob=stick.firstElementChild;
   const held=new Map();
@@ -5512,6 +5562,7 @@ installPhysics(Lu,W,Z);installGestures(zu,W);installGameplay(Bu,W,Q,Z);installCo
 .kick-pad [data-action="Pass"]{grid-column:2;grid-row:2;border-color:#98e4c7;background:#225d4ab8}
 .kick-pad [data-action="Sprint"]{grid-column:3;grid-row:2}
 .kick-pad [data-action="Lob"]{grid-column:1;grid-row:2}
+.kick-pad [data-action="Switch"]{grid-column:1;grid-row:1;border-color:#a8cfff;background:#25496bb8}
 .kick-pad .held{box-shadow:inset 0 0 0 3px #fff;background:#1c766f}
 .kick-pad .held:not([data-action="Sprint"])::after{content:'';position:absolute;left:0;bottom:13%;height:3px;background:white;animation:kick-charge .65s linear forwards}
 @keyframes kick-charge{from{width:0}to{width:100%}}
