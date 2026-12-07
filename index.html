@@ -4389,7 +4389,7 @@ _buildCrowd(){let e=this.settings.crowdDensity??1,t=Math.round(460*e);if(t<=0)re
  for(const side of [-1,1]){const white=new J(athleteOval(.018,.008,.005),eyeWhite);white.position.set(side*.046,.166,.105);this.head.add(white);const eye=new J(athleteOval(.007,.007,.004),faceMat);eye.position.set(side*.046,.166,.110);this.head.add(eye);
  const brow=new J(athleteOval(.023,.005,.005),b);brow.position.set(side*.047,.183,.105);this.head.add(brow);}
  const mouth=new J(athleteOval(.025,.004,.004),faceMat);mouth.position.set(0,.077,.096);this.head.add(mouth);
- let D=e=>{let t=new gr;t.position.set(e*.215,.47,0);let n=new J(athleteShape("sleeve",[[-.115,.063,.063],[-.09,.079,.076],[.015,.092,.086],[.095,.075,.07],[.12,.018,.018]]),plain);if(n.position.y=-.1,n.castShadow=h,t.add(n),p&&e===1){let e=new J(new Za(.074,.074,.06,10),new fo({color:`#f5c542`,emissive:`#f5c542`,emissiveIntensity:.25}));e.position.y=-.14,t.add(e)}let cuff=new J(new Za(.065,.065,.027,12),trim47);cuff.position.y=-.205;t.add(cuff);let r=new J(athleteShape("forearm",[[-.15,.037,.035],[-.085,.044,.044],[.015,.062,.056],[.10,.056,.052],[.13,.042,.042]]),y);r.position.y=-.105,r.castShadow=h;const elbow=new gr();elbow.position.y=-.205;elbow.add(r);t.add(elbow);t.elbow=elbow;let i=new J(athleteOval(f?.064:.044,f?.08:.063,f?.044:.032),f?S:y);return i.position.y=-.255,elbow.add(i),this.torso.add(t),t};this.leftArm=D(1),this.rightArm=D(-1);let O=e=>{let t=new gr;t.position.set(e*.125,-.05,0);let n=new J(athleteShape("shorts",[[-.18,.071,.075],[-.12,.085,.087],[.03,.104,.105],[.13,.112,.11],[.18,.07,.07]]),_);n.position.y=-.18,n.castShadow=h,t.add(n);let r=new gr;r.position.y=-.38,t.add(r);const kneeSkin=new J(athleteOval(.065,.058,.06),y);kneeSkin.position.y=.015;r.add(kneeSkin);let i=new J(athleteShape("calf",[[-.19,.037,.04],[-.12,.046,.05],[-.02,.071,.069],[.08,.071,.068],[.17,.055,.054],[.19,.04,.04]]),v);i.position.y=-.19,i.castShadow=h,r.add(i);const sockTrim=new J(new Za(.058,.06,.025,12),trim47);sockTrim.position.y=-.035;r.add(sockTrim);let a=new J(athleteShape("boot",[[-.04,.045,.10,.04],[-.025,.058,.125,.04],[.015,.056,.12,.04],[.045,.045,.083,.014],[.065,.025,.04,-.015]],14),x);const sole=new J(athleteOval(.057,.013,.123),sole47);sole.position.set(0,-.445,.09);r.add(sole);return a.position.set(0,-.41,.05),a.castShadow=h,r.add(a),this.hips.add(t),{hip:t,knee:r}};this.leftLeg=O(1),this.rightLeg=O(-1);let k=new $a(.55,.72,28);k.rotateX(-Math.PI/2),this.ringMat=new Zi({color:m?`#f5c542`:`#00f076`,transparent:!0,opacity:m?.75:0,side:2,depthWrite:!1}),this.ring=new J(k,this.ringMat),this.ring.position.y=.035,this.group.add(this.ring),this.group.add(athleteShadow())}setRing(e,t=`#00f076`,n=!1){this.ringMat.color.set(t),this.ringMat.opacity=e?n?.55+.35*Math.sin(performance.now()*.008):.78:0}triggerDefend(kind,side=1){this.animState='defend-'+kind;this.defendDuration=kind==='slide'?1.05:kind==='hard'?.65:.38;this.defendTimer=this.defendDuration;this.defendSide=side||1}triggerKick(e=`kick`){this.animState=e,this.kickTimer=.48}triggerDive(e,t=.5){this.animState=`dive`,this.diveDir=e,this.diveHeight=t,this.diveTimer=1.05}triggerCelebrate(){this.animState=`celebrate`,this.animTime=0}triggerWallJump(){this.animState=`wallJump`,this.kickTimer=.65}update(e,t=0){const joints=[this.hips,this.torso,this.head,this.leftArm,this.rightArm,this.leftLeg.hip,this.rightLeg.hip,this.leftLeg.knee,this.rightLeg.knee,this.leftArm.elbow,this.rightArm.elbow];const old=joints.map(j=>[j.rotation.x,j.rotation.y,j.rotation.z]);const oldY=this.hips.position.y;if(this.stridePhase=((this.stridePhase||0)+e*(6.5+Math.min(8,t*1.15)))%(2*Math.PI),this.animTime+=e,this.defendTimer>0&&(this.defendTimer=Math.max(0,this.defendTimer-e),this.defendTimer===0&&this.animState.startsWith('defend-')&&(this.animState=t>.35?'run':'idle')),this.slideTimer>0&&(this.slideTimer-=e,this.slideTimer<=0&&this.animState==='slide'&&(this.animState='idle')),this.kickTimer>0&&(this.kickTimer-=e,this.kickTimer<=0&&(this.animState===`kick`||this.animState===`volley`||this.animState===`header`||this.animState===`wallJump`)&&(this.animState=t>.4?`run`:`idle`)),this.diveTimer>0&&(this.diveTimer-=e,this.diveTimer<=0&&this.animState===`dive`&&(this.animState=`idle`)),(this.animState===`idle`||this.animState===`run`)&&(this.animState=t>.35?`run`:`idle`),this.hips.position.y=.92,this.hips.rotation.set(0,0,0),this.torso.rotation.set(0,0,0),this.head.rotation.set(0,0,0),this.leftArm.elbow.rotation.x=this.rightArm.elbow.rotation.x=this.animState===`run`?-.85:this.animState===`dive`?-.1:-.18,this.animState===`idle`){let e=Math.sin(this.animTime*2.6);this.hips.position.y=.92+e*.012,this.torso.rotation.x=.05+e*.02,this.leftArm.rotation.set(.1,0,.14),this.rightArm.rotation.set(.1,0,-.14),this.leftLeg.hip.rotation.set(-.04,0,0),this.rightLeg.hip.rotation.set(.04,0,0),this.leftLeg.knee.rotation.x=.08,this.rightLeg.knee.rotation.x=.08}else if(this.animState===`run`){let n=this.stridePhase,r=Math.sin(n)*Math.min(.94,t*.15);this.hips.position.y=.92+Math.abs(Math.cos(n))*Math.min(.045,t*.007),this.torso.rotation.x=Math.min(.18,t*.024),this.torso.rotation.y=Math.sin(n)*Math.min(.08,t*.013),this.leftLeg.hip.rotation.x=r,this.rightLeg.hip.rotation.x=-r,this.leftLeg.knee.rotation.x=Math.max(.05,-Math.cos(n)*.85),this.rightLeg.knee.rotation.x=Math.max(.05,Math.cos(n)*.85),this.leftArm.rotation.set(-r*.8,0,.18),this.rightArm.rotation.set(r*.8,0,-.18)}else if(this.animState===`kick`){let e=1-Math.max(0,this.kickTimer/.48),t=e<.35?e/.35*-.9:e<.65?-.9+2.1*((e-.35)/.3):1.2*(1-(e-.65)/.35);this.torso.rotation.x=e<.5?-.18:.22,this.rightLeg.hip.rotation.x=t,this.rightLeg.knee.rotation.x=e<.45?.9:.15,this.leftLeg.hip.rotation.x=-.25,this.leftLeg.knee.rotation.x=.22,this.leftArm.rotation.set(.3,0,.55),this.rightArm.rotation.set(-.4,0,-.45)}else if(this.animState===`volley`){let e=1-Math.max(0,this.kickTimer/.48),t=Math.sin(e*Math.PI);this.hips.position.y=.92+t*.65,this.hips.rotation.z=.65*t,this.torso.rotation.x=-.3*t,this.rightLeg.hip.rotation.x=1.45*t,this.rightLeg.knee.rotation.x=.1,this.leftLeg.hip.rotation.x=-.4*t,this.leftArm.rotation.set(0,0,.9),this.rightArm.rotation.set(0,0,-.9)}else if(this.animState===`header`){let e=1-Math.max(0,this.kickTimer/.48),t=Math.sin(e*Math.PI);this.hips.position.y=.92+t*.78,this.torso.rotation.x=e<.45?-.35*t:.55*t,this.head.rotation.x=e>.45?.35:-.2,this.leftArm.rotation.set(.2,0,.65),this.rightArm.rotation.set(.2,0,-.65)}else if(this.animState===`wallJump`){let e=1-Math.max(0,this.kickTimer/.65),t=Math.sin(e*Math.PI);this.hips.position.y=.92+t*.62,this.leftArm.rotation.set(-.4,0,.2),this.rightArm.rotation.set(-.4,0,-.2)}else if(this.animState.startsWith('defend-')){
+ let D=e=>{let t=new gr;t.position.set(e*.215,.47,0);let n=new J(athleteShape("sleeve",[[-.115,.063,.063],[-.09,.079,.076],[.015,.092,.086],[.095,.075,.07],[.12,.018,.018]]),plain);if(n.position.y=-.1,n.castShadow=h,t.add(n),p&&e===1){let e=new J(new Za(.074,.074,.06,10),new fo({color:`#f5c542`,emissive:`#f5c542`,emissiveIntensity:.25}));e.position.y=-.14,t.add(e)}let cuff=new J(new Za(.065,.065,.027,12),trim47);cuff.position.y=-.205;t.add(cuff);let r=new J(athleteShape("forearm",[[-.15,.037,.035],[-.085,.044,.044],[.015,.062,.056],[.10,.056,.052],[.13,.042,.042]]),y);r.position.y=-.105,r.castShadow=h;const elbow=new gr();elbow.position.y=-.205;elbow.add(r);t.add(elbow);t.elbow=elbow;let i=new J(athleteOval(f?.064:.044,f?.08:.063,f?.044:.032),f?S:y);return i.position.y=-.255,elbow.add(i),this.torso.add(t),t};this.leftArm=D(1),this.rightArm=D(-1);let O=e=>{let t=new gr;t.position.set(e*.125,-.05,0);let n=new J(athleteShape("shorts",[[-.18,.071,.075],[-.12,.085,.087],[.03,.104,.105],[.13,.112,.11],[.18,.07,.07]]),_);n.position.y=-.18,n.castShadow=h,t.add(n);let r=new gr;r.position.y=-.38,t.add(r);const kneeSkin=new J(athleteOval(.065,.058,.06),y);kneeSkin.position.y=.015;r.add(kneeSkin);let i=new J(athleteShape("calf",[[-.19,.037,.04],[-.12,.046,.05],[-.02,.071,.069],[.08,.071,.068],[.17,.055,.054],[.19,.04,.04]]),v);i.position.y=-.19,i.castShadow=h,r.add(i);const sockTrim=new J(new Za(.058,.06,.025,12),trim47);sockTrim.position.y=-.035;r.add(sockTrim);let a=new J(athleteShape("boot",[[-.04,.045,.10,.04],[-.025,.058,.125,.04],[.015,.056,.12,.04],[.045,.045,.083,.014],[.065,.025,.04,-.015]],14),x);const sole=new J(athleteOval(.057,.013,.123),sole47);sole.position.set(0,-.445,.09);r.add(sole);return a.position.set(0,-.41,.05),a.castShadow=h,r.add(a),this.hips.add(t),{hip:t,knee:r}};this.leftLeg=O(1),this.rightLeg=O(-1);let k=new $a(.55,.72,28);k.rotateX(-Math.PI/2),this.ringMat=new Zi({color:m?`#f5c542`:`#00f076`,transparent:!0,opacity:m?.75:0,side:2,depthWrite:!1}),this.ring=new J(k,this.ringMat),this.ring.position.y=.035,this.group.add(this.ring),this.group.add(athleteShadow())}setRing(e,t=`#00f076`,n=!1){this.ringMat.color.set(t),this.ringMat.opacity=e?n?.55+.35*Math.sin(performance.now()*.008):.78:0}triggerDefend(kind,side=1){this.animState='defend-'+kind;this.defendDuration=kind==='slide'?1.05:kind==='hard'?.65:.38;this.defendTimer=this.defendDuration;this.defendSide=side||1}triggerKick(e=`kick`){this.animState=e,this.kickTimer=.48}triggerDive(e,t=.5){this.animState=`dive`,this.diveDir=e,this.diveHeight=t,this.diveTimer=1.05}triggerCelebrate(){this.animState=`celebrate`,this.animTime=0}triggerWallJump(){this.animState=`wallJump`,this.kickTimer=.65}update(e,t=0){const joints=[this.hips,this.torso,this.head,this.leftArm,this.rightArm,this.leftLeg.hip,this.rightLeg.hip,this.leftLeg.knee,this.rightLeg.knee,this.leftArm.elbow,this.rightArm.elbow];const old=joints.map(j=>[j.rotation.x,j.rotation.y,j.rotation.z]);const oldY=this.hips.position.y;if(this.stridePhase=((this.stridePhase||0)+e*(2.8+Math.min(11,t*1.45)))%(2*Math.PI),this.animTime+=e,this.defendTimer>0&&(this.defendTimer=Math.max(0,this.defendTimer-e),this.defendTimer===0&&this.animState.startsWith('defend-')&&(this.animState=t>.35?'run':'idle')),this.slideTimer>0&&(this.slideTimer-=e,this.slideTimer<=0&&this.animState==='slide'&&(this.animState='idle')),this.kickTimer>0&&(this.kickTimer-=e,this.kickTimer<=0&&(this.animState===`kick`||this.animState===`volley`||this.animState===`header`||this.animState===`wallJump`)&&(this.animState=t>.4?`run`:`idle`)),this.diveTimer>0&&(this.diveTimer-=e,this.diveTimer<=0&&this.animState===`dive`&&(this.animState=`idle`)),(this.animState===`idle`||this.animState===`run`)&&(this.animState=t>.35?`run`:`idle`),this.hips.position.y=.92,this.hips.rotation.set(0,0,0),this.torso.rotation.set(0,0,0),this.head.rotation.set(0,0,0),this.leftArm.elbow.rotation.x=this.rightArm.elbow.rotation.x=this.animState===`run`?-.85:this.animState===`dive`?-.1:-.18,this.animState===`idle`){let e=Math.sin(this.animTime*2.6);this.hips.position.y=.92+e*.012,this.torso.rotation.x=.05+e*.02,this.leftArm.rotation.set(.1,0,.14),this.rightArm.rotation.set(.1,0,-.14),this.leftLeg.hip.rotation.set(-.04,0,0),this.rightLeg.hip.rotation.set(.04,0,0),this.leftLeg.knee.rotation.x=.08,this.rightLeg.knee.rotation.x=.08}else if(this.animState===`run`){let n=this.stridePhase,r=Math.sin(n)*Math.min(.94,t*.15);this.hips.position.y=.92+Math.abs(Math.cos(n))*Math.min(.045,t*.007),this.torso.rotation.x=this.jockey?.22:Math.min(.18,t*.024),this.torso.rotation.y=Math.sin(n)*Math.min(.08,t*.013),this.leftLeg.hip.rotation.x=r,this.rightLeg.hip.rotation.x=-r,this.leftLeg.knee.rotation.x=Math.max(this.jockey?.35:.05,-Math.cos(n)*Math.min(.85,t*.14)),this.rightLeg.knee.rotation.x=Math.max(this.jockey?.35:.05,Math.cos(n)*Math.min(.85,t*.14)),this.leftArm.rotation.set(-r*.8,0,.18),this.rightArm.rotation.set(r*.8,0,-.18)}else if(this.animState===`kick`){let e=1-Math.max(0,this.kickTimer/.48),t=e<.35?e/.35*-.9:e<.65?-.9+2.1*((e-.35)/.3):1.2*(1-(e-.65)/.35);this.torso.rotation.x=e<.5?-.18:.22,this.rightLeg.hip.rotation.x=t,this.rightLeg.knee.rotation.x=e<.45?.9:.15,this.leftLeg.hip.rotation.x=-.25,this.leftLeg.knee.rotation.x=.22,this.leftArm.rotation.set(.3,0,.55),this.rightArm.rotation.set(-.4,0,-.45)}else if(this.animState===`volley`){let e=1-Math.max(0,this.kickTimer/.48),t=Math.sin(e*Math.PI);this.hips.position.y=.92+t*.65,this.hips.rotation.z=.65*t,this.torso.rotation.x=-.3*t,this.rightLeg.hip.rotation.x=1.45*t,this.rightLeg.knee.rotation.x=.1,this.leftLeg.hip.rotation.x=-.4*t,this.leftArm.rotation.set(0,0,.9),this.rightArm.rotation.set(0,0,-.9)}else if(this.animState===`header`){let e=1-Math.max(0,this.kickTimer/.48),t=Math.sin(e*Math.PI);this.hips.position.y=.92+t*.78,this.torso.rotation.x=e<.45?-.35*t:.55*t,this.head.rotation.x=e>.45?.35:-.2,this.leftArm.rotation.set(.2,0,.65),this.rightArm.rotation.set(.2,0,-.65)}else if(this.animState===`wallJump`){let e=1-Math.max(0,this.kickTimer/.65),t=Math.sin(e*Math.PI);this.hips.position.y=.92+t*.62,this.leftArm.rotation.set(-.4,0,.2),this.rightArm.rotation.set(-.4,0,-.2)}else if(this.animState.startsWith('defend-')){
  const phase=1-this.defendTimer/Math.max(.01,this.defendDuration),side=this.defendSide||1;
  const extend=Math.sin(Math.PI*Math.min(1,phase*1.25)),slide=this.animState==='defend-slide',hard=this.animState==='defend-hard';
  const lead=side>0?this.rightLeg:this.leftLeg,trail=side>0?this.leftLeg:this.rightLeg;
@@ -5257,18 +5257,28 @@ function installGestures(Gesture, Vec) {
   };
 }
 
+function angleDelta(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b));}
+function locomotionStep(yaw,vx,vz,dx,dz,speed,dt,face){
+ const dist=Math.hypot(dx,dz),current=Math.hypot(vx,vz),wanted=dist>.12&&speed>0?Math.atan2(dx,dz):yaw;
+ const explicit=Number.isFinite(face),jockey=explicit&&speed<3.3;
+ const targetYaw=jockey?face:wanted;
+ const delta=angleDelta(targetYaw,yaw),turn=clamp(delta,-dt*(current>4?8:11),dt*(current>4?8:11));
+ yaw+=turn;
+ const target=Math.min(speed,Math.sqrt(Math.max(0,dist-.12)*2*7));
+ const alignment=jockey?1:Math.max(0,Math.cos(angleDelta(wanted,yaw)));
+ const goalSpeed=target*alignment*alignment;
+ const tx=dist>.12?Math.sin(jockey?wanted:yaw)*goalSpeed:0,tz=dist>.12?Math.cos(jockey?wanted:yaw)*goalSpeed:0;
+ const ax=tx-vx,az=tz-vz,mag=Math.hypot(ax,az),limit=(goalSpeed<current?13:8.5)*dt,ratio=mag>limit?limit/mag:1;
+ vx+=ax*ratio;vz+=az*ratio;
+ if(!jockey&&vx*Math.sin(yaw)+vz*Math.cos(yaw)<0){const brake=Math.max(0,1-dt*22);vx*=brake;vz*=brake;}
+ if(Math.hypot(vx,vz)<.035&&goalSpeed===0){vx=0;vz=0;}
+ return {yaw,vx,vz,jockey};
+}
 function movePlayer(p,x,z,speed,dt,Vec,face) {
-  const dx=x-p.pos.x,dz=z-p.pos.z,dist=Math.hypot(dx,dz);
-  const targetSpeed=Math.min(speed,dist*4.5), inv=dist>1e-5?1/dist:0;
-  const vx=dx*inv*targetSpeed,vz=dz*inv*targetSpeed;
-  const alpha=1-Math.exp(-dt*(speed>0?19:26));
-  p.vel.x+=(vx-p.vel.x)*alpha;p.vel.z+=(vz-p.vel.z)*alpha;p.vel.y=0;
-  if(speed===0&&p.vel.lengthSq()<.004)p.vel.set(0,0,0);
-  p.pos.addScaledVector(p.vel,dt);
-  p.pos.x=clamp(p.pos.x,-33.7,33.7);p.pos.z=clamp(p.pos.z,-52.2,52.2);
-  const angle=face??(p.vel.lengthSq()>.09?Math.atan2(p.vel.x,p.vel.z):p.rig.group.rotation.y);
-  const delta=angle-p.rig.group.rotation.y;
-  p.rig.group.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*12));
+ const s=locomotionStep(p.rig.group.rotation.y,p.vel.x,p.vel.z,x-p.pos.x,z-p.pos.z,speed*(.8+.2*(p.stamina??1)),dt,face);
+ p.vel.set(s.vx,0,s.vz);p.rig.group.rotation.y=s.yaw;p.rig.jockey=s.jockey;
+ p.pos.addScaledVector(p.vel,dt);
+ p.pos.x=clamp(p.pos.x,-33.7,33.7);p.pos.z=clamp(p.pos.z,-52.2,52.2);
 }
 function spacing(point,players,except){
   return players.reduce((min,p)=>p===except?min:Math.min(min,Math.hypot(p.pos.x-point.x,p.pos.z-point.z)),30);
@@ -6253,20 +6263,15 @@ function planTeamAI(e,Vec){
     if(defending&&q===ordered[1]){x=b.pos.x*.62+hx*.38;z=Math.min(ballZ-5,z+4);pace=5.2;}
    }
    if(!q.keeper&&q!==owner&&q!==presser){
-    const phase=(q.home.x*.21+q.home.z*.17)+e.simTime*.72;
-    if(attacking){
-     const amplitude=q.matchRole==='CB'? .55: q.matchRole==='DM'?1.15:2.4;
-     x+=Math.sin(phase)*amplitude;z+=Math.cos(phase)*amplitude*.75;
-     z=Math.min(z,Math.max(ballZ,line-1.25));
-     // Reposition laterally when a defender blocks the passing lane.
-     if(owner&&q.matchRole!=='CB'&&laneClearance(owner.pos,{x,z:z*sign},opp)<1.0){
-      const left=laneClearance(owner.pos,{x:x-2.6,z:z*sign},opp),right=laneClearance(owner.pos,{x:x+2.6,z:z*sign},opp);
-      x+=left>right?-2.6:2.6;
-     }
-    }else if(defending){x+=Math.sin(phase)*.65;z+=Math.cos(phase)*.5;}
+    if(attacking&&owner&&q.matchRole!=='CB'&&laneClearance(owner.pos,{x,z:z*sign},opp)<1.0){
+      const left=laneClearance(owner.pos,{x:x-3,z:z*sign},opp),right=laneClearance(owner.pos,{x:x+3,z:z*sign},opp);
+      if(Math.abs(left-right)>.45)q.supportSide=left>right?-1:1;
+      x+=(q.supportSide||Math.sign(hx)||1)*2.8;
+    }
+    if(defending&&q.matchRole==='CB')z=Math.min(z,ballZ-7);
    }
    x=clamp(x,-32,32);z=clamp(z,-51,50)*sign;
-   if(!q.goal)q.goal=new Vec(x,0,z);else q.goal.lerp(new Vec(x,0,z),.55);
+   if(!q.goal)q.goal=new Vec(x,0,z);else if(fullGap(q.goal,{x,z})>.65)q.goal.lerp(new Vec(x,0,z),.27);
    q.aiPace=pace;
   }
  }
@@ -6314,7 +6319,7 @@ function fullTick(e,dt,Vec,Sound,pitch){
  if(f.aiTime<=0){f.aiTime=.14;refreshPassReceiver(e);planTeamAI(e,Vec);}
  updateKeeperDives(e,dt);
  for(const q of f.all){
-  q.cool=Math.max(0,(q.cool||0)-dt);q.tackleRecover=Math.max(0,(q.tackleRecover||0)-dt);
+  q.stamina=clamp((q.stamina??1)+dt*(q.vel.length()>6.3?-.006:.002),.55,1);q.cool=Math.max(0,(q.cool||0)-dt);q.tackleRecover=Math.max(0,(q.tackleRecover||0)-dt);
   if(q.tackleRecover>.35){q.vel.multiplyScalar(Math.exp(-dt*4));q.pos.addScaledVector(q.vel,dt);continue;}
   if(q===user){
    const pad=e.pad,mag=pad?.amount||0;
@@ -6322,7 +6327,7 @@ function fullTick(e,dt,Vec,Sound,pitch){
    else if(!f.owner&&f.passReceiver===q&&e.simTime<f.passUntil)movePlayer(q,b.pos.x+b.vel.x*.16,b.pos.z+b.vel.z*.16,5.8,dt,Vec);
    else if(f.pressUntil>e.simTime&&f.owner?.team!==0)movePlayer(q,b.pos.x,b.pos.z,6.8,dt,Vec);
    else movePlayer(q,q.pos.x,q.pos.z,0,dt,Vec);
-  }else if(q.goal&&!f.restartPending)movePlayer(q,q.goal.x,q.goal.z,q.aiPace||4.5,dt,Vec);
+  }else if(q.goal&&!f.restartPending){const close=owner&&owner.team!==q.team&&fullGap(q.pos,b.pos)<3.8&&q!==f['press'+q.team];const face=close?Math.atan2(b.pos.x-q.pos.x,b.pos.z-q.pos.z):undefined;movePlayer(q,q.goal.x,q.goal.z,close?2.8:q.aiPace||4.5,dt,Vec,face);}
  }
  if(f.tackleUntil>e.simTime&&f.owner?.team===1&&fullChallenge(e,user,f.tackleKind||'stand'))f.tackleUntil=0;else if(f.tackleUntil&&f.tackleUntil<=e.simTime){if(f.tackleKind==='slide'&&f.owner?.team===1){user.rig.triggerDefend('slide',user.foot||1);user.tackleRecover=.8;user.vel.multiplyScalar(.75);}f.tackleUntil=0;}
  resolveFullContacts(f.all);
@@ -6510,7 +6515,7 @@ function createMatchPad(app){
 function installControls(app) {
   app.startQuickPlay=function(){
     const e=g({homeId:this.quickPlayConfig.homeId,awayId:this.quickPlayConfig.awayId,weather:this.quickPlayConfig.weather,difficulty:Number(this.quickPlayConfig.difficulty),type:'open-play',title:'Full Match',targetGoals:1});
-    e.type='open-play';e.title='FULL MATCH · 5.4';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
+    e.type='open-play';e.title='FULL MATCH · 6.0';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
     const shape=[[-21,-33],[-8,-35],[8,-35],[21,-33],[-17,-17],[0,-19],[17,-17],[-20,-5],[0,-2],[20,-5]];
     e.attackers=[{x:0,z:-49,role:'keeper'},...shape.map(([x,z])=>({x,z,role:'outfield'}))];
     e.defenders=shape.map(([x,z])=>({x:-x,z:-z,role:'outfield'}));
@@ -6663,7 +6668,7 @@ installPhysics(Lu,W,Z);installGestures(zu,W);installGameplay(Bu,W,Q,Z);installCo
 @media(max-height:500px){.hud-hint.pad-options{bottom:4px;padding:2px}.pad-options label{font-size:10px}}
 </style>
 <script>if(location.protocol!=="file:")document.write('<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./apple-touch-icon.png">')</script></head>
-<body data-build="5.4-defending-rosters"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 5.4 · DEFENDING & ROSTERS</div>
+<body data-build="6.0-locomotion"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">TOUCHLINE 6.0 · LOCOMOTION</div>
   <div id="app">
     <canvas id="game-canvas" aria-label="3D Football Pitch"></canvas>
     <div id="ui-root"></div>
