@@ -4280,7 +4280,7 @@ function athleteShape(key,sections,sides=16){
   pos.push(0,sections[end][0],sections[end][3]||0);uv.push(.5,end===0?0:1);
   for(let k=0;k<sides;k++){if(end===0)indices.push(center,row+k+1,row+k);else indices.push(center,row+k,row+k+1);}
  }
- const geo=new yi();geo.setAttribute('position',new ii(pos,3));geo.setAttribute('uv',new ii(uv,2));geo.setIndex(indices);geo.computeVertexNormals();
+ const geo=new yi();geo.setAttribute('position',new ii(new Float32Array(pos),3));geo.setAttribute('uv',new ii(new Float32Array(uv),2));geo.setIndex(indices);geo.computeVertexNormals();
  const normals=geo.attributes.normal;
  for(let j=0;j<sections.length;j++){const a=j*(sides+1),b=a+sides;const nx=normals.getX(a)+normals.getX(b),ny=normals.getY(a)+normals.getY(b),nz=normals.getZ(a)+normals.getZ(b),len=Math.hypot(nx,ny,nz)||1;normals.setXYZ(a,nx/len,ny/len,nz/len);normals.setXYZ(b,nx/len,ny/len,nz/len);}
 
@@ -6265,7 +6265,7 @@ function createMatchPad(app){
 function installControls(app) {
   app.startQuickPlay=function(){
     const e=g({homeId:this.quickPlayConfig.homeId,awayId:this.quickPlayConfig.awayId,weather:this.quickPlayConfig.weather,difficulty:Number(this.quickPlayConfig.difficulty),type:'open-play',title:'Full Match',targetGoals:1});
-    e.type='open-play';e.title='FULL MATCH · 4.7';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
+    e.type='open-play';e.title='FULL MATCH · 4.7.1';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
     const shape=[[-21,-33],[-8,-35],[8,-35],[21,-33],[-17,-17],[0,-19],[17,-17],[-20,-5],[0,-2],[20,-5]];
     e.attackers=[{x:0,z:-49,role:'keeper'},...shape.map(([x,z])=>({x,z,role:'outfield'}))];
     e.defenders=shape.map(([x,z])=>({x:-x,z:-z,role:'outfield'}));
@@ -6395,7 +6395,7 @@ installPhysics(Lu,W,Z);installGestures(zu,W);installGameplay(Bu,W,Q,Z);installCo
 @media(max-height:500px){.hud-hint.pad-options{bottom:4px;padding:2px}.pad-options label{font-size:10px}}
 </style>
 <script>if(location.protocol!=="file:")document.write('<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="../apple-touch-icon.png">')</script></head>
-<body data-build="4.7-human-renderer"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 4.7 · HUMAN RENDERER</div>
+<body data-build="4.7.1-startup-fix"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 4.7.1 · STARTUP FIX</div>
   <div id="app">
     <canvas id="game-canvas" aria-label="3D Football Pitch"></canvas>
     <div id="ui-root"></div>
