@@ -6048,6 +6048,7 @@ function fullKick(e,q,button,power,auto=false,inputAim=null,released=false){
   const gap=receiver?fullGap(receiver.pos,b.pos):7+power*20;
   target=receiver?receiver.pos.clone().addScaledVector(receiver.vel,through?clamp(gap/15,.35,1.2):clamp(gap/22,.1,.65)):b.pos.clone().addScaledVector(aim,gap);
   if(through&&receiver){const run=receiver.vel.clone();run.y=0;if(run.length()<.6)run.set(aim.x,0,aim.z);run.normalize();target.addScaledVector(run,2+power*3);}
+  if(auto&&!f.restartPending){const pressure=spacing(q.pos,f.home),chance=aiErrorChance(Number(e.scenario.difficulty)||2,pressure,q.vel.length());if(Math.random()<chance){const error=1.2+power*3.1;target.x+=(Math.random()-.5)*2*error;target.z+=(Math.random()-.5)*2*error;power*=.72+Math.random()*.4;}}
   target.x=clamp(target.x,-32.5,32.5);target.z=clamp(target.z,-51,51);
  }
  fullOffside(e,q);f.directThrow=throwin;f.exempt=false;f.restartPending=false;
@@ -6067,15 +6068,34 @@ function fullAcquire(e,q){
   varReview(e,'POSSIBLE OFFSIDE',Math.random()<.45?'Play on':'Offside','OFFSIDE · FREE KICK',Math.round(margin*100)+' cm beyond the line',()=>fullRestart(e,'Offside',1-q.team,x,z));return false;
  }
  if(f.offside.has(q)){fullRestart(e,'Offside',1-q.team,b.pos.x,b.pos.z);return false;}
- f.offside.clear();f.directThrow=false;f.exempt=false;f.restartPending=false;if(f.pendingPass&&f.pendingPass.team===q.team&&f.pendingPass.kicker!==q)matchStats(f).completed[q.team]++;f.pendingPass=null;f.owner=q;f.passTarget=null;f.passReceiver=null;f.tackleUntil=0;f.pressUntil=0;f.lastTeam=q.team;f.aiKick=.45;f.tackleTime=.5;
+ f.offside.clear();f.directThrow=false;f.exempt=false;f.restartPending=false;if(f.pendingPass&&f.pendingPass.team===q.team&&f.pendingPass.kicker!==q)matchStats(f).completed[q.team]++;f.pendingPass=null;f.owner=q;f.passTarget=null;f.passReceiver=null;f.tackleUntil=0;f.pressUntil=0;f.lastTeam=q.team;f.aiKick=q.team===1?.65:.45;f.tackleTime=q.team===1?.16:.5;
  if(q.team===0)fullSelect(e,q);else fullSelect(e,fullClosest(f.home.filter(a=>!a.keeper),b.pos));if(q.keeper)fullNotice(e,'KEEPER CLAIMS THE BALL');
  return true;
 }
+function aiErrorChance(difficulty,pressure,speed){
+ const level=clamp(difficulty,1,4),stress=clamp((4-pressure)/4,0,1);
+ return clamp(.045+(4-level)*.022+stress*.27+Math.max(0,speed-3)*.018,.035,.48);
+}
+function aiLooseTouch(e,q){
+ const f=e.full,b=e.physics,difficulty=Number(e.scenario.difficulty)||2,pressure=spacing(q.pos,f.home);
+ if(q.keeper||e.simTime<(q.nextTouchCheck||0))return false;
+ q.nextTouchCheck=e.simTime+.65+Math.random()*.45;
+ if(Math.random()>=aiErrorChance(difficulty,pressure,q.vel.length())*(pressure<3.5?1:.24))return false;
+ const direction=q.vel.clone();direction.y=0;
+ if(direction.length()<.4)direction.set(Math.sin(q.rig.group.rotation.y),0,Math.cos(q.rig.group.rotation.y));
+ direction.normalize();
+ const lateral=(Math.random()-.5)*4;
+ b.vel.set(direction.x*3+direction.z*lateral,.18,direction.z*3-direction.x*lateral);
+ b.spin.set(0,0,0);b.active=true;
+ f.owner=null;f.lastKicker=q;f.kickGrace=.65;q.cool=.65;f.passReceiver=null;f.passTarget=null;f.pendingPass=null;f.lastTeam=1;
+ fullNotice(e,'LOOSE TOUCH · WIN THE BALL');
+ return true;
+}
 function tackleOutcome(kind,ballGap,bodyGap,facing,side){
- const reach=kind==='slide'?1.65:kind==='hard'?1.25:1.0;
+ const reach=kind==='slide'?1.75:kind==='hard'?1.45:1.24;
  if(ballGap>reach||bodyGap>reach+.55)return 'miss';
  if(side<-.42||facing<-.25)return kind==='stand'?'miss':'foul';
- if(ballGap<reach*.78&&facing>.03&&side>-.24)return 'win';
+ if(ballGap<reach*.94&&facing>-.12&&side>-.38)return 'win';
  if(kind!=='stand'&&bodyGap<1.15)return 'foul';
  return 'miss';
 }
@@ -6083,7 +6103,7 @@ function fullChallenge(e,q,kind='stand'){
  const f=e.full,b=e.physics,o=f.owner;
  if(!o||o.team===q.team||f.tackleTime>0||q.tackleRecover>0||b.pos.y>.45)return false;
  const gap=fullGap(q.pos,b.pos),body=fullGap(q.pos,o.pos);
- const reach=kind==='slide'?1.65:kind==='hard'?1.25:1.0;
+ const reach=kind==='slide'?1.75:kind==='hard'?1.45:1.24;
  if(gap>reach||body>reach+.55)return false;
  const toBall=b.pos.clone().sub(q.pos);toBall.y=0;toBall.normalize();
  const face=new W(Math.sin(q.rig.group.rotation.y),0,Math.cos(q.rig.group.rotation.y));
@@ -6105,7 +6125,7 @@ function fullChallenge(e,q,kind='stand'){
   return true;
  }
  if(result==='win'){
-  b.vel.addScaledVector(toBall,kind==='slide'?4.0:kind==='hard'?3.0:1.6);b.active=true;f.owner=null;f.lastTeam=q.team;f.offside.clear();f.offsideEvidence?.clear();f.kickGrace=.18;f.lastKicker=o;
+  b.vel.copy(q.vel).multiplyScalar(.35).addScaledVector(toBall,kind==='slide'?3.8:kind==='hard'?2.8:1.3);b.active=true;f.owner=null;f.lastTeam=q.team;f.passReceiver=null;f.passTarget=null;f.pendingPass=null;f.offside.clear();f.offsideEvidence?.clear();f.kickGrace=.65;f.lastKicker=o;o.cool=.65;if(q.team===0){fullSelect(e,q);f.pressUntil=e.simTime+.7;}
   fullNotice(e,(kind==='slide'?'SLIDE TACKLE':kind==='hard'?'HARD TACKLE':'STANDING TACKLE')+' · BALL WON');
  }else fullNotice(e,'CHALLENGE MISSED');
  return true;
@@ -6119,7 +6139,7 @@ function fullInput(e,button,power,inputAim=null){
  if(controlPhase(f)==='defend'){
   const q=e.attackers[e.activeCarrierIdx];
   if(!f.owner){f.pressUntil=e.simTime+.8;return;}
-  if(button==='Shoot'||button==='Through'||button==='Lob'){const kind=button==='Lob'?'slide':button==='Through'?'hard':'stand';f.pressUntil=e.simTime+.6;f.tackleUntil=e.simTime+.6;f.tackleKind=kind;if(fullChallenge(e,q,kind))f.tackleUntil=0;}
+  if(button==='Shoot'||button==='Through'||button==='Lob'){const kind=button==='Lob'?'slide':button==='Through'?'hard':'stand';f.pressUntil=e.simTime+.95;f.tackleUntil=e.simTime+.95;f.tackleKind=kind;if(fullChallenge(e,q,kind))f.tackleUntil=0;}
   else if(button==='Pass'){fullSelect(e,fullClosest(f.home.filter(a=>!a.keeper),e.physics.pos));f.pressUntil=e.simTime+.85;}
   return;
  }
@@ -6178,7 +6198,7 @@ function planTeamAI(e,Vec){
      const score=laneClearance(q.pos,{x:tx,z:tz},opp)*1.8+Math.min(7,spacing({x:tx,z:tz},opp))*.8-Math.abs(offset)*.19-Math.abs(tx)*.025;
      if(score>best){best=score;x=tx;z=tz*sign;}
     }
-    pace=4.5+difficulty*.35;
+    pace=4.0+difficulty*.27;
    }else if(!attacking&&q===presser){
     x=pred.x;z=pred.z*sign;pace=5.3+difficulty*.32;
     if(defending&&fullGap(q.pos,b.pos)<2.3){const dx=q.pos.x-b.pos.x,dz=q.pos.z-b.pos.z,n=Math.hypot(dx,dz)||1;x=b.pos.x+dx/n*.85;z=(b.pos.z+dz/n*.85)*sign;}
@@ -6283,9 +6303,9 @@ function fullTick(e,dt,Vec,Sound,pitch){
   const carrier=f.owner;
   controlledBall(b,carrier,carrier.team===0?e.pad:null,dt,pitch.BALL_RADIUS);
   if(carrier.team===1){
-   if(f.aiCarrier!==carrier){f.aiCarrier=carrier;f.aiHold=0;}
+   if(f.aiCarrier!==carrier){f.aiCarrier=carrier;f.aiHold=0;carrier.nextTouchCheck=e.simTime+.35;}
    f.aiHold=(f.aiHold||0)+dt;
-   if(f.aiKick<=0)opponentDecision(e,carrier);
+   if(!aiLooseTouch(e,carrier)&&f.aiKick<=0)opponentDecision(e,carrier);
   }else{f.aiCarrier=null;f.aiHold=0;}
   if(f.owner===carrier&&carrier.team===0){
    const defender=f.press1||fullClosest(f.away.filter(q=>!q.keeper),b.pos);
@@ -6301,7 +6321,7 @@ function fullTick(e,dt,Vec,Sound,pitch){
  }
  if(f.review)return;
  if(!f.owner&&b.pos.y<1.3){
-  const q=fullClosest(f.all.filter(a=>!(a===f.lastKicker&&f.kickGrace>0)),b.pos);
+  const q=fullClosest(f.all.filter(a=>!(a===f.lastKicker&&f.kickGrace>0)&&!(a.cool>0)),b.pos);
   if(q&&fullGap(q.pos,b.pos)<(q.keeper?.9:.66)&&b.vel.clone().sub(q.vel).length()<(q.keeper?10:12)){
    if(fullAcquire(e,q)){controlledBall(b,q,q.team===0?e.pad:null,dt,pitch.BALL_RADIUS);}if(f.review)return;
   }
@@ -6461,7 +6481,7 @@ function createMatchPad(app){
 function installControls(app) {
   app.startQuickPlay=function(){
     const e=g({homeId:this.quickPlayConfig.homeId,awayId:this.quickPlayConfig.awayId,weather:this.quickPlayConfig.weather,difficulty:Number(this.quickPlayConfig.difficulty),type:'open-play',title:'Full Match',targetGoals:1});
-    e.type='open-play';e.title='FULL MATCH · 5.2';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
+    e.type='open-play';e.title='FULL MATCH · 5.3';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
     const shape=[[-21,-33],[-8,-35],[8,-35],[21,-33],[-17,-17],[0,-19],[17,-17],[-20,-5],[0,-2],[20,-5]];
     e.attackers=[{x:0,z:-49,role:'keeper'},...shape.map(([x,z])=>({x,z,role:'outfield'}))];
     e.defenders=shape.map(([x,z])=>({x:-x,z:-z,role:'outfield'}));
@@ -6613,7 +6633,7 @@ installPhysics(Lu,W,Z);installGestures(zu,W);installGameplay(Bu,W,Q,Z);installCo
 @media(max-height:500px){.hud-hint.pad-options{bottom:4px;padding:2px}.pad-options label{font-size:10px}}
 </style>
 <script>if(location.protocol!=="file:")document.write('<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./apple-touch-icon.png">')</script></head>
-<body data-build="5.2-setpieces"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 5.2 · SET PIECES</div>
+<body data-build="5.3-human-ai"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 5.3 · HUMAN AI</div>
   <div id="app">
     <canvas id="game-canvas" aria-label="3D Football Pitch"></canvas>
     <div id="ui-root"></div>
