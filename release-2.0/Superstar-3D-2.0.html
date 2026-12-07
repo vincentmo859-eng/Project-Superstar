@@ -4951,14 +4951,14 @@ function installPhysics(Ball, Vec, pitch) {
     }
     const p=this.pos, u=this.vel, speed=u.length();
     const grounded=p.y<=radius+.001 && u.y<=0;
-    const spinForce=this.spin.clone().cross(u).multiplyScalar(grounded?.0015:.009);spinForce.clampLength(0,grounded?1.4:7);
+    const spinForce=this.spin.clone().cross(u).multiplyScalar(grounded?.0045:.014);if(grounded)spinForce.y=0;spinForce.clampLength(0,grounded?2.4:15);
     u.addScaledVector(spinForce,dt).multiplyScalar(1/(1+.005*speed*dt));
     if (grounded) {
       u.y=0;
       const flat=Math.hypot(u.x,u.z);const resistance=(this.isRain?.48:.72)+flat*.035;const roll=flat<.075?0:Math.max(0,1-resistance*dt/(flat||1));
       u.x*=roll; u.z*=roll;
     } else {u.y-=9.81*dt; u.x+=(this.wind||0)*.12*dt;}
-    this.spin.multiplyScalar(Math.exp(-(grounded?1.25:.24)*dt));
+    this.spin.multiplyScalar(Math.exp(-(grounded?1.1:.24)*dt));
     let remaining=dt;
     for(let iteration=0; iteration<5 && remaining>1e-7; iteration++) {
       let hit=null;
@@ -5542,6 +5542,42 @@ function fullOffside(e,kicker){
   if(margin>-.25&&margin<.65)f.offsideEvidence.set(q,margin);
  }
 }
+function kickCurl(origin,target,aim,kind,power,foot,sign){
+ const dx=target.x-origin.x,dz=target.z-origin.z,dist=Math.hypot(dx,dz)||1;
+ const contact=aim.z*dx/dist-aim.x*dz/dist;
+ const flank=clamp(origin.x*sign/18,-1,1);
+ const diagonal=clamp(dx*sign/dist,-1,1);
+ let curl=0;
+ if(kind==='Shoot'){
+  const angle=Math.max(Math.abs(contact),Math.abs(flank)*.85);
+  // Central, hard shots are relatively straight; angled placement shots curl.
+  curl=angle>.12?(Math.sign(flank||contact||foot||1)*(.38+angle*.62))*(1-power*.22):0;
+ }else if(kind==='Lob'){
+  curl=Math.sign(flank||diagonal||contact||foot||1)*clamp(.35+Math.abs(diagonal)*.55+Math.abs(flank)*.25,0,1);
+ }else if(kind==='Through'&&dist>14){
+  curl=clamp(contact*.52+diagonal*.24,-.65,.65);
+ }else if(kind==='Pass'&&dist>23&&Math.abs(contact)>.4){
+  curl=contact*.22;
+ }
+ return clamp(curl,-1,1);
+}
+function applyKickCurl(velocity,spin,curl,kind,distance){
+ const speed=Math.hypot(velocity.x,velocity.z)||1;
+ const airborne=kind==='Shoot'||kind==='Lob';
+ spin.y=curl*(kind==='Shoot'?78:kind==='Lob'?65:kind==='Through'?34:16);
+ if(airborne){
+  spin.x=velocity.z*.17;spin.z=-velocity.x*.17;
+ }
+ // Rotate launch away from the target; Magnus force bends it back in flight.
+ const t=clamp(distance/speed,.08,2.6);
+ const rate=airborne?.014:.0045;
+ const decay=airborne?.24:1.1;
+ const integrated=(t-(1-Math.exp(-decay*t))/decay)/(decay*t);
+ const angle=clamp(-spin.y*rate*integrated,-.52,.52);
+ const x=velocity.x,z=velocity.z,c=Math.cos(angle),s=Math.sin(angle);
+ velocity.x=x*c+z*s;velocity.z=z*c-x*s;
+ return spin;
+}
 function fullKick(e,q,button,power,auto=false){
  const f=e.full,b=e.physics,sign=q.team===0?1:-1;
  if(f.done||f.delay>0||f.owner!==q||fullGap(q.pos,b.pos)>1.65||b.pos.y>1.65)return false;
@@ -5567,12 +5603,8 @@ function fullKick(e,q,button,power,auto=false){
  const speed=shot?15+power*22:clamp(4+dist*.35+power*13,6,31);
  u.multiplyScalar(speed);
  if(shot||lob){const t=clamp(dist/speed,.16,2.5);u.y=clamp((target.y-b.pos.y)/t+4.905*t,.2,lob?13:8);}
- const curve=auto?Math.sin(f.clock*3.7)*.55:clamp(e.pad?.amount?e.pad.dx*sign:0,-1,1);
- const spin=new W();
- if(shot||lob){spin.set(u.z*.24,curve*(shot?37:26),-u.x*.24);}
- else if(through)spin.y=curve*9;
- // Aim compensation keeps curled deliveries near their intended target.
- if(shot||lob){const t=clamp(dist/speed,.15,2);const bend=spin.y*.009*t*.5;const vx=u.x,vz=u.z;u.x=vx-vz*bend;u.z=vz+vx*bend;}
+ const curve=kickCurl(b.pos,target,aim,button,power,q.foot,sign);
+ const spin=applyKickCurl(u,new W(),curve,button,dist);
  q.rig.triggerKick('kick');q.cool=.32;b.launch(u,spin);f.owner=null;f.lastTeam=q.team;f.aiKick=.6;f.lastKicker=q;f.kickGrace=.32;Q.playKick(power);return true;
 }
 function fullAcquire(e,q){
@@ -5831,7 +5863,7 @@ function kickFromPad(engine,button,power){
     const time=clamp(distance/speed,.16,2.8);
     velocity.y=clamp((target.y-origin.y)/time+4.905*time,.2,lob?13:10);
   }
-  engine._handleKickAction({intent:shot?'shot':lob?'cross':'pass',technique:shot?'Shoot':lob?'Early cross':through?'Through':power>.75?'Driven':'Ground',target,initVel:velocity,spin:aim.clone().set(0,0,0),powerRatio:power,curveRatio:0,speedKmh:Math.round(velocity.length()*3.6)});
+  engine._handleKickAction({intent:shot?'shot':lob?'cross':'pass',technique:shot?'Shoot':lob?'Early cross':through?'Through':power>.75?'Driven':'Ground',target,initVel:velocity,spin:applyKickCurl(velocity,aim.clone().set(0,0,0),kickCurl(origin,target,aim,button,power,player.foot,1),button,distance),powerRatio:power,curveRatio:kickCurl(origin,target,aim,button,power,player.foot,1),speedKmh:Math.round(velocity.length()*3.6)});
 }
 function createMatchPad(app){
  const root=document.createElement('div');root.className='match-pad';
@@ -5894,7 +5926,7 @@ function createMatchPad(app){
 function installControls(app) {
   app.startQuickPlay=function(){
     const e=g({homeId:this.quickPlayConfig.homeId,awayId:this.quickPlayConfig.awayId,weather:this.quickPlayConfig.weather,difficulty:Number(this.quickPlayConfig.difficulty),type:'open-play',title:'Full Match',targetGoals:1});
-    e.type='open-play';e.title='FULL MATCH · 3.7';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
+    e.type='open-play';e.title='FULL MATCH · 3.8';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
     const shape=[[-21,-33],[-8,-35],[8,-35],[21,-33],[-17,-17],[0,-19],[17,-17],[-20,-5],[0,-2],[20,-5]];
     e.attackers=[{x:0,z:-49,role:'keeper'},...shape.map(([x,z])=>({x,z,role:'outfield'}))];
     e.defenders=shape.map(([x,z])=>({x:-x,z:-z,role:'outfield'}));
@@ -5993,7 +6025,7 @@ installPhysics(Lu,W,Z);installGestures(zu,W);installGameplay(Bu,W,Q,Z);installCo
 @media(max-height:500px){.hud-hint.pad-options{bottom:4px;padding:2px}.pad-options label{font-size:10px}}
 </style>
 <script>if(location.protocol!=="file:")document.write('<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="../apple-touch-icon.png">')</script></head>
-<body data-build="3.7-spin-var"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 3.7 · SPIN & VAR</div>
+<body data-build="3.8-curve"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 3.8 · CURVE PHYSICS</div>
   <div id="app">
     <canvas id="game-canvas" aria-label="3D Football Pitch"></canvas>
     <div id="ui-root"></div>
