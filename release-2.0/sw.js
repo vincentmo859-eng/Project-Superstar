@@ -1,4 +1,4 @@
-const CACHE="superstar-release-3.6-tactical-ai", LAUNCH="./Superstar-3D-2.0.html", FILES=["./Superstar-3D-2.0.html", "./manifest.webmanifest", "../apple-touch-icon.png", "../icon-192.png", "../icon-512.png"];
+const CACHE="superstar-release-3.7-spin-var", LAUNCH="./Superstar-3D-2.0.html", FILES=["./Superstar-3D-2.0.html", "./manifest.webmanifest", "../apple-touch-icon.png", "../icon-192.png", "../icon-512.png"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
