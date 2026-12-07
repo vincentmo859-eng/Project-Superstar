@@ -5071,13 +5071,13 @@ function installGestures(Gesture, Vec) {
 
 function movePlayer(p,x,z,speed,dt,Vec,face) {
   const dx=x-p.pos.x,dz=z-p.pos.z,dist=Math.hypot(dx,dz);
-  const desired=new Vec(dx,0,dz).multiplyScalar(dist?Math.min(speed,dist*5)/dist:0);
-  const accel=desired.sub(p.vel).clampLength(0,16*dt);
+  const desired=new Vec(dx,0,dz).multiplyScalar(dist?Math.min(speed,dist*3.8)/dist:0);
+  const accel=desired.sub(p.vel).clampLength(0,(speed>0?30:42)*dt);
   p.vel.add(accel);p.pos.addScaledVector(p.vel,dt);
   p.pos.x=clamp(p.pos.x,-33.7,33.7);p.pos.z=clamp(p.pos.z,-52.2,52.2);
   const angle=face??(p.vel.lengthSq()>.15?Math.atan2(p.vel.x,p.vel.z):p.rig.group.rotation.y);
   const delta=angle-p.rig.group.rotation.y;
-  p.rig.group.rotation.y+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-6*dt,6*dt);
+  p.rig.group.rotation.y+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-12*dt,12*dt);
 }
 function spacing(point,players,except){
   return players.reduce((min,p)=>p===except?min:Math.min(min,Math.hypot(p.pos.x-point.x,p.pos.z-point.z)),30);
@@ -5188,7 +5188,7 @@ function installGameplay(Engine,Vec,Sound,pitch) {
     for(const q of all){q.pos.x=clamp(q.pos.x,-33.7,33.7);q.pos.z=clamp(q.pos.z,-52.2,52.2);}
   }
   proto.loadScenario=function(scenario,opts){
-    this.pad?.reset();this.manualReceiver=null;this.switchUntil=0;this.windup=null;this.queued=null;this.returnRunner=null;this.touchTarget=null;
+    this.pad?.reset();this.manualReceiver=null;this.switchUntil=0;this.lastRing=null;this.windup=null;this.queued=null;this.returnRunner=null;this.touchTarget=null;
     this.aiClock=0;this.accumulator=0;this.receiver=null;this.replayClock=0;this.gesture.incoming=false;
     load.call(this,scenario,opts);
     this.physics.bodies=[];
@@ -5209,7 +5209,7 @@ function installGameplay(Engine,Vec,Sound,pitch) {
       this.queued=action;return;
     }
     if(this.state!=='AIMING')return;
-    this.attackers[this.activeCarrierIdx].kickFoot=null;this.windup={action,elapsed:0,started:false};this.touchTarget=null;
+    this.attackers[this.activeCarrierIdx].kickFoot=null;this.windup={action,elapsed:0,started:false,startTime:this.stateTimer};this.touchTarget=null;
     this.state='WINDUP';this.gesture.enabled=false;
   };
   function release(e,p,action,first){
@@ -5289,6 +5289,7 @@ function installGameplay(Engine,Vec,Sound,pitch) {
     if(!p)return;
     const flight=e.state==='IN_FLIGHT',setPiece=['penalty','free-kick'].includes(e.scenario.type)&&!e.stagesUsed;
     e.stateTimer+=dt;e.aiClock-=dt;
+    if(e.windup && e.stateTimer-e.windup.startTime>1.8){e.windup=null;e.state='IN_FLIGHT';e.stateTimer=.5;e.gesture.enabled=true;e.gesture.incoming=true;}
     if(e.aiClock<=0){readPlay(e,Vec);e.aiClock=.14;}
     e.gesture.teammates=e.attackers.filter(q=>q!==p).map(q=>({pos:q.pos,vel:q.vel}));
     e.gesture.ballPos.copy(flight&&e.receiver?e.meet:b.pos);
@@ -5298,21 +5299,25 @@ function installGameplay(Engine,Vec,Sound,pitch) {
     const colliders=[];
     for(const q of e.attackers){
       if(flight)colliders.push(body(e,q,'attack'));
-      const steer=e.pad?.amount>0 && !setPiece && !e.windup && (flight?q===e.receiver:q===p);
+      const controlled=flight?q===e.receiver:q===p;
+      const steer=e.pad?.amount>0 && !setPiece && !e.windup && controlled;
       if(steer){
-        const pad=e.pad, speed=(pad.sprint?7.3:4.5)*pad.amount;
+        const pad=e.pad, speed=(pad.sprint?8.2:5.8)*pad.amount;
         movePlayer(q,q.pos.x+pad.dx*3,q.pos.z+pad.dz*3,speed,dt,Vec);
         if(!flight){
           e.touchTarget=null;
           const gap=Math.hypot(b.pos.x-q.pos.x,b.pos.z-q.pos.z);
-          if(gap<.91 && b.pos.y<.5 && !q.cool){
-            const lead=pad.sprint?.62:.38;
+          if(gap<1.08 && b.pos.y<.5 && !q.cool){
+            const lead=pad.sprint?.72:.48;
             const vx=q.vel.x+(q.pos.x+pad.dx*lead-b.pos.x)*4;
             const vz=q.vel.z+(q.pos.z+pad.dz*lead-b.pos.z)*4;
             const impulse=new Vec(vx-b.vel.x,0,vz-b.vel.z).clampLength(0,4.5);
-            b.vel.add(impulse);b.active=true;q.cool=pad.sprint?.16:.11;
+            b.vel.add(impulse);b.active=true;q.cool=pad.sprint?.09:.065;
           }
         }
+      } else if(controlled && !flight && !setPiece && !e.windup && !e.touchTarget && e.pad){
+        movePlayer(q,q.pos.x,q.pos.z,0,dt,Vec);
+        if(Math.hypot(b.pos.x-q.pos.x,b.pos.z-q.pos.z)<1.1 && b.pos.y<.4)b.vel.multiplyScalar(Math.exp(-dt*9));
       } else if(q!==p||flight){
         if(q.goal&&(!setPiece||flight))movePlayer(q,q.goal.x,q.goal.z,q===e.receiver?7.1:4.1,dt,Vec);
       } else {
@@ -5360,10 +5365,10 @@ function installGameplay(Engine,Vec,Sound,pitch) {
     if(!setPiece||flight)resolveContacts(all,dt);
     // Rebuild capsules after positional correction, so contacts use actual positions.
     b.bodies=[...e.attackers.filter(q=>flight||q!==p).map(q=>body(e,q,'attack')),...e.defenders.filter(q=>!setPiece||flight).map(q=>body(e,q,'defence')),...(e.gk?[body(e,e.gk,'keeper')]:[])];
-    if(flight)e.attackers.forEach(q=>q.rig.setRing(q===e.receiver));
+    if(flight && e.lastRing!==e.receiver){e.lastRing=e.receiver;e.attackers.forEach(q=>q.rig.setRing(q===e.receiver,'#00f076',q===e.receiver));}
     if(e.windup){
       const w=e.windup;
-      if(!w.started && Math.hypot(p.pos.x-b.pos.x,p.pos.z-b.pos.z)<.56){
+      if(!w.started && Math.hypot(p.pos.x-b.pos.x,p.pos.z-b.pos.z)<.88){
         w.started=true;p.rig.triggerKick(b.pos.y>1.45?'header':b.pos.y>.77?'volley':'kick');
       }
       if(!w.started && b.active && p.pos.distanceTo(b.pos)>2.6 && b.vel.length()>2.5){
@@ -5373,8 +5378,15 @@ function installGameplay(Engine,Vec,Sound,pitch) {
         w.elapsed+=dt;
         const boot=kickPose(p,b.pos,clamp((w.elapsed-.11)/.105,0,1));
         const gap=b.pos.y>.78?p.pos.distanceTo(b.pos)-b.pos.y:boot.distanceTo(b.pos);
-        if(w.elapsed>=.205 && gap<.28)release(e,p,w.action,false);
-        else if(w.elapsed>.44){w.started=false;w.elapsed=0;}
+        if(w.elapsed>=.12 && (gap<.32 || (w.elapsed>=.18 && Math.hypot(p.pos.x-b.pos.x,p.pos.z-b.pos.z)<.86 && b.pos.y<1.9)))release(e,p,w.action,false);
+        else if(w.elapsed>.32){w.started=false;w.elapsed=0;}
+      }
+    }
+    if(flight && e.receiver && !e.physics.scored && b.pos.y<.45){
+      const r=e.receiver, gap=Math.hypot(r.pos.x-b.pos.x,r.pos.z-b.pos.z);
+      if(gap<.85 && b.vel.clone().sub(r.vel).length()<5.5 && !r.cool){
+        if(e.queued){const action=e.queued;e.activeCarrierIdx=e.attackers.indexOf(r);e.queued=null;e.state='AIMING';e._handleKickAction(action);}
+        else{e.activeCarrierIdx=e.attackers.indexOf(r);e.manualReceiver=null;e.switchUntil=0;e._enterAimingState();}
       }
     }
     const before=e.state;
@@ -5438,8 +5450,8 @@ function kickFromPad(engine,button,power){
       if(q===player)continue;
       const ray=q.pos.clone().sub(origin);ray.y=0;
       const gap=ray.length(),alignment=ray.normalize().dot(aim);
-      if(alignment<(pad.amount?.49:-.45))continue;
-      const rank=alignment*14-Math.abs(gap-(9+power*21))*.24;
+      if(pad.amount && alignment<.15)continue;
+      const rank=(pad.amount?alignment*16:alignment*3)-Math.abs(gap-(7+power*15))*.46;
       if(rank>score){score=rank;best=q;}
     }
     if(best){
@@ -5476,7 +5488,7 @@ function createMatchPad(app){
     state.amount=clamp((mag-.12)/.88,0,1);
     if(!state.amount)return;
     const forward=app.engine.camera.getWorldDirection(app.engine.physics.pos.clone());forward.y=0;forward.normalize();
-    state.dx=(-forward.z*x-forward.x*y)/mag;state.dz=(forward.x*x-forward.z*y)/mag;
+    state.dx=(forward.z*x-forward.x*y)/mag;state.dz=(-forward.x*x-forward.z*y)/mag;
   }
   stick.onpointerdown=e=>{if(stickId!==null)return;e.preventDefault();stickId=e.pointerId;stick.setPointerCapture(stickId);point(e);};
   stick.onpointermove=point;
@@ -5486,19 +5498,23 @@ function createMatchPad(app){
     button.onpointerdown=e=>{
       if([...held.values()].some(h=>h.action===action))return;
       e.preventDefault();button.setPointerCapture(e.pointerId);held.set(e.pointerId,{action,start:performance.now()});
-      button.classList.add('held');if(action==='Sprint')state.sprint=true;
+      button.classList.add('held');if(action==='Sprint')state.sprint=true;else if(action==='Switch')kickFromPad(app.engine,action,.4);
     };
     function end(e,fire){
       const press=held.get(e.pointerId);if(!press)return;
       held.delete(e.pointerId);button.classList.remove('held');
       if(action==='Sprint')state.sprint=false;
-      else if(fire)kickFromPad(app.engine,action,clamp(.22+(performance.now()-press.start)/810,.22,1));
+      else if(fire && action!=='Switch')kickFromPad(app.engine,action,clamp(.40+(performance.now()-press.start)/650,.40,1));
     }
     button.onpointerup=e=>end(e,true);
     button.onlostpointercapture=button.onpointercancel=e=>end(e,false);
     button.onclick=e=>{if(e.detail===0&&action!=='Sprint')kickFromPad(app.engine,action,.4);};
   }
-  window.addEventListener('blur',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
+  const keys=new Set();
+  function keyboard(){if(root.hidden)return;const x=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),z=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));const mag=Math.hypot(x,z);if(stickId===null){state.amount=mag?1:0;state.dx=mag?x/mag:0;state.dz=mag?z/mag:1;}state.sprint=keys.has('shift')||[...held.values()].some(h=>h.action==='Sprint');}
+  window.addEventListener('keydown',e=>{if(root.hidden||/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName))return;const k=e.key.toLowerCase();const actions={q:'Switch',j:'Pass',k:'Through',l:'Shoot',u:'Lob'};if(actions[k]||['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k)){e.preventDefault();keys.add(k);keyboard();if(!e.repeat&&actions[k])kickFromPad(app.engine,actions[k],.55);}});
+  window.addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());keyboard();});
+  window.addEventListener('blur',()=>{keys.clear();reset();});document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
   return {root,state};
 }
 
@@ -5550,12 +5566,12 @@ function installControls(app) {
 
 installPhysics(Lu,W,Z);installGestures(zu,W);installGameplay(Bu,W,Q,Z);installControls(Gu);})();Gu.init(),document.addEventListener(`gesturestart`,e=>e.preventDefault(),{passive:!1}),location.protocol!=="file:"&&`serviceWorker`in navigator&&window.addEventListener(`load`,async()=>{try{let e=await navigator.serviceWorker.register(`./sw.js`,{scope:`./`});(e.active||navigator.serviceWorker.controller)&&Gu.setServiceWorkerReady(!0),e.addEventListener(`updatefound`,()=>{let t=e.installing;t&&t.addEventListener(`statechange`,()=>{t.state===`activated`&&Gu.setServiceWorkerReady(!0)})})}catch(e){console.warn(`Service worker registration skipped:`,e)}});</script>
   <style>:root{--bg-dark:#0b0e14;--bg-panel:#0f141ee0;--bg-card:#161d2beb;--border-subtle:#ffffff1c;--green:#00f076;--green-dim:#00f07629;--gold:#f5c542;--gold-dim:#f5c54229;--cyan:#38bdf8;--red:#ef4444;--text-main:#f8fafc;--text-muted:#94a3b8;--font-sans:-apple-system, BlinkMacSystemFont, "SF Pro Display", "Avenir Next", "Segoe UI", system-ui, sans-serif;--font-mono:"SF Mono", ui-monospace, Menlo, monospace}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}html,body{background:var(--bg-dark);width:100%;height:100%;color:var(--text-main);font-family:var(--font-sans);overscroll-behavior:none;margin:0;padding:0;overflow:hidden}#app{width:100vw;height:100dvh;position:relative;overflow:hidden}#game-canvas{touch-action:none;width:100%;height:100%;display:block;position:absolute;inset:0}#ui-root{pointer-events:none;padding:env(safe-area-inset-top,10px) env(safe-area-inset-right,14px) env(safe-area-inset-bottom,10px) env(safe-area-inset-left,14px);flex-direction:column;display:flex;position:absolute;inset:0}.interactive{pointer-events:auto}.hidden{display:none!important}.portrait-guard{z-index:9999;text-align:center;background:#0b0e14f5;justify-content:center;align-items:center;padding:24px;display:none;position:fixed;inset:0}.portrait-card{border:1px solid var(--green);background:var(--bg-card);border-radius:20px;max-width:380px;padding:28px}.portrait-icon{color:var(--green);margin-bottom:10px;font-size:48px}@media (pointer:coarse) and (orientation:portrait){.portrait-guard{display:flex}}.btn{appearance:none;border:1px solid var(--border-subtle);color:var(--text-main);font-family:var(--font-sans);letter-spacing:.04em;text-transform:uppercase;cursor:pointer;background:#1e2738eb;border-radius:10px;justify-content:center;align-items:center;gap:8px;padding:10px 16px;font-size:13px;font-weight:700;transition:transform .12s,background .15s,border-color .15s;display:inline-flex}.btn:active{transform:scale(.96)}.btn-primary{color:#04130b;background:linear-gradient(135deg,#00f076,#00b85a);border-color:#0000;box-shadow:0 6px 22px #00f07647}.btn-gold{color:#161002;background:linear-gradient(135deg,#f5c542,#d99b16);border-color:#0000;box-shadow:0 6px 20px #f5c54242}.btn-ghost{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);background:#0f141eb8}.btn-sm{border-radius:8px;padding:7px 11px;font-size:11px}.pill{letter-spacing:.06em;text-transform:uppercase;border-radius:999px;align-items:center;gap:6px;padding:4px 10px;font-size:11px;font-weight:800;display:inline-flex}.pill-green{background:var(--green-dim);color:var(--green);border:1px solid #00f07659}.pill-gold{background:var(--gold-dim);color:var(--gold);border:1px solid #f5c54259}.pill-cyan{color:var(--cyan);background:#38bdf829;border:1px solid #38bdf859}.pill-red{color:#fca5a5;background:#ef44442e;border:1px solid #ef444466}.hub-shell{background:linear-gradient(#0b0e14b8 0%,#0b0e1485 45%,#0b0e14e0 100%);border-radius:16px;flex-direction:column;gap:12px;width:100%;height:100%;padding:14px 18px;display:flex;overflow:hidden}.hub-topbar{flex-shrink:0;justify-content:space-between;align-items:center;gap:12px;display:flex}.brand-lockup{align-items:center;gap:12px;display:flex}.brand-crest{color:#06130b;border:2px solid var(--gold);background:linear-gradient(135deg,#00f076,#065f46);border-radius:10px;place-items:center;width:40px;height:40px;font-size:18px;font-weight:900;display:grid}.brand-title{letter-spacing:.08em;font-size:19px;font-weight:900;line-height:1.05}.brand-sub{color:var(--gold);letter-spacing:.14em;text-transform:uppercase;font-size:11px;font-weight:700}.hub-body{flex:1;grid-template-columns:300px 1fr;gap:14px;min-height:0;display:grid}.panel{background:var(--bg-panel);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--border-subtle);border-radius:14px;flex-direction:column;min-height:0;padding:14px;display:flex}.scroll-y{-webkit-overflow-scrolling:touch;padding-right:4px;overflow-y:auto}.player-card{background:linear-gradient(145deg,#1b2436 0%,#0e131d 60%,#1b281e 100%);border:1px solid #f5c54273;border-radius:14px;padding:14px;position:relative;overflow:hidden;box-shadow:0 12px 28px #00000073}.player-card:after{content:"";pointer-events:none;background:radial-gradient(circle,#00f07638,#0000 70%);width:130px;height:130px;position:absolute;top:-40px;right:-40px}.card-ovr-row{justify-content:space-between;align-items:flex-start;display:flex}.card-ovr{color:var(--gold);font-size:38px;font-weight:900;line-height:.95}.card-pos{color:var(--green);letter-spacing:.08em;font-size:13px;font-weight:800}.card-name{letter-spacing:.03em;text-transform:uppercase;margin-top:8px;font-size:18px;font-weight:900}.card-club{color:var(--text-muted);margin-bottom:10px;font-size:12px}.stat-mini-grid{grid-template-columns:repeat(3,1fr);gap:6px;display:grid}.stat-mini{background:#ffffff0d;border-radius:8px;justify-content:space-between;padding:5px 7px;font-size:11px;font-weight:700;display:flex}.stat-mini span:last-child{color:var(--green);font-family:var(--font-mono)}.mode-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;display:grid}.mode-tile{background:var(--bg-card);border:1px solid var(--border-subtle);text-align:left;cursor:pointer;border-radius:13px;flex-direction:column;justify-content:space-between;min-height:112px;padding:14px;transition:transform .14s,border-color .14s,box-shadow .14s;display:flex;position:relative}.mode-tile:hover,.mode-tile:active{border-color:var(--green);transform:translateY(-2px);box-shadow:0 8px 22px #00f07629}.mode-tile.featured{background:linear-gradient(125deg,#00f07629,#0f172af0 58%);border-color:#00f07673;grid-column:span 2}.mode-tile h3{letter-spacing:.03em;color:var(--text-main);margin:6px 0 4px;font-size:16px;font-weight:800}.mode-tile p{color:var(--text-muted);margin:0;font-size:12px;line-height:1.35}.tabs{flex-wrap:wrap;gap:6px;margin-bottom:10px;display:flex}.tab-btn{border:1px solid var(--border-subtle);color:var(--text-muted);cursor:pointer;background:#ffffff0a;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700}.tab-btn.active{background:var(--green-dim);color:var(--green);border-color:var(--green)}.data-table{border-collapse:collapse;width:100%;font-size:12px}.data-table th{text-align:left;color:var(--text-muted);text-transform:uppercase;border-bottom:1px solid var(--border-subtle);padding:6px 8px;font-size:10px}.data-table td{border-bottom:1px solid #ffffff0d;padding:7px 8px}.data-table tr.highlight-row{background:#00f0761f;font-weight:800}.scenario-grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;display:grid}.scenario-card{border:1px solid var(--border-subtle);cursor:pointer;background:#141b28e6;border-radius:12px;flex-direction:column;gap:6px;padding:12px;display:flex}.scenario-card:hover{border-color:var(--gold)}.form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;display:grid}.field{flex-direction:column;gap:5px;display:flex}.field label{color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;font-size:11px;font-weight:700}.field input,.field select{border:1px solid var(--border-subtle);color:var(--text-main);font-size:13px;font-family:var(--font-sans);background:#0d121c;border-radius:8px;padding:9px 10px}.swatch-row{flex-wrap:wrap;gap:7px;display:flex}.swatch{cursor:pointer;border:2px solid #0000;border-radius:999px;width:26px;height:26px}.swatch.selected{border-color:var(--green);transform:scale(1.12)}.hud-layer{flex-direction:column;justify-content:space-between;width:100%;height:100%;display:flex}.hud-top{justify-content:space-between;align-items:flex-start;gap:12px;display:flex}.scorebug{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--border-subtle);background:#0b0e14e6;border-radius:11px;align-items:center;display:flex;overflow:hidden;box-shadow:0 8px 24px #00000073}.sb-team{letter-spacing:.06em;align-items:center;gap:8px;padding:8px 14px;font-size:14px;font-weight:900;display:flex}.sb-dot{border-radius:50%;width:10px;height:10px}.sb-score{font-size:16px;font-weight:900;font-family:var(--font-mono);color:var(--gold);background:#182235;padding:8px 14px}.sb-min{background:var(--green);color:#04130b;font-size:13px;font-weight:900;font-family:var(--font-mono);padding:8px 11px}.hud-objective{border-left:3px solid var(--green);background:#0b0e14c7;border-radius:0 8px 8px 0;max-width:440px;margin-top:6px;padding:6px 12px;font-size:12px}.hud-telemetry{border:1px solid var(--green);font-size:12px;font-weight:800;font-family:var(--font-mono);background:#0b0e14e6;border-radius:999px;align-items:center;gap:14px;padding:8px 18px;display:flex;position:absolute;bottom:24px;left:50%;transform:translate(-50%);box-shadow:0 8px 26px #00f07640}.hud-hint{border:1px solid var(--border-subtle);color:var(--text-main);letter-spacing:.03em;background:#0b0e14c2;border-radius:999px;align-self:center;padding:7px 16px;font-size:12px}.outcome-banner{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);z-index:50;background:#0b0e149e;justify-content:center;align-items:center;display:flex;position:fixed;inset:0}.outcome-card{border:1px solid var(--gold);text-align:center;background:linear-gradient(160deg,#161d2b,#0c1018);border-radius:18px;width:min(470px,92vw);padding:22px;box-shadow:0 24px 48px #000000a6}.outcome-title{letter-spacing:.06em;margin:6px 0;font-size:32px;font-weight:900}.modal-backdrop{z-index:80;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background:#06090ec7;justify-content:center;align-items:center;padding:18px;display:flex;position:fixed;inset:0}.modal-card{border:1px solid var(--border-subtle);background:#121722;border-radius:16px;flex-direction:column;gap:12px;width:min(740px,94vw);max-height:88dvh;padding:18px 20px;display:flex;overflow:hidden}.attr-row{align-items:center;gap:8px;margin-bottom:7px;font-size:12px;display:flex}.attr-label{width:92px;color:var(--text-muted);text-transform:uppercase;font-weight:700}.attr-bar-bg{background:#ffffff14;border-radius:999px;flex:1;height:8px;overflow:hidden}.attr-bar-fill{background:linear-gradient(90deg, var(--green), var(--gold));height:100%}@media (width<=920px){.hub-body{grid-template-columns:245px 1fr}.mode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mode-tile.featured{grid-column:span 2}}
-.match-pad{position:fixed;inset:0;pointer-events:none;z-index:4;user-select:none;-webkit-user-select:none;--key:clamp(44px,7.5vmin,70px)}
+.match-pad{position:fixed;inset:0;pointer-events:none;z-index:4;user-select:none;-webkit-user-select:none;--key:clamp(52px,9vmin,84px)}
 .match-pad[hidden]{display:none}
 .move-pad,.kick-pad button{touch-action:none;pointer-events:auto;-webkit-tap-highlight-color:transparent;border:1px solid #d9edff89;box-shadow:inset 0 0 0 2px #05101a33;background:#0e1d2f99;color:white}
 .move-pad{position:absolute;width:clamp(94px,19vmin,160px);aspect-ratio:1;border-radius:50%;left:max(3vw,env(safe-area-inset-left));bottom:max(4vh,env(safe-area-inset-bottom));display:grid;place-items:center}
 .move-pad span{width:41%;height:41%;border-radius:50%;background:#e9f3fbbc;box-shadow:0 2px 9px #0005;pointer-events:none}
-.kick-pad{position:absolute;right:max(3vw,env(safe-area-inset-right));bottom:max(3vh,env(safe-area-inset-bottom));display:grid;align-items:center;justify-items:center;grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(2,var(--key));gap:4px}
+.kick-pad{position:absolute;right:max(3vw,env(safe-area-inset-right));bottom:max(3vh,env(safe-area-inset-bottom));display:grid;align-items:center;justify-items:center;grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(2,var(--key));gap:8px}
 .kick-pad button{width:100%;aspect-ratio:1;border-radius:50%;font:bold clamp(10px,1.6vmin,15px) system-ui;text-transform:uppercase;position:relative;overflow:hidden}
 .kick-pad [data-action="Shoot"]{grid-column:3;grid-row:1;border-color:#ffd17f;background:#785529b8}
 .kick-pad [data-action="Through"]{grid-column:2;grid-row:1}
@@ -5570,7 +5586,7 @@ installPhysics(Lu,W,Z);installGestures(zu,W);installGameplay(Bu,W,Q,Z);installCo
 @media(max-height:500px){.hud-hint.pad-options{bottom:4px;padding:2px}.pad-options label{font-size:10px}}
 </style>
 <script>if(location.protocol!=="file:")document.write('<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="../apple-touch-icon.png">')</script></head>
-<body>
+<body data-build="2.2-controls">
   <div id="app">
     <canvas id="game-canvas" aria-label="3D Football Pitch"></canvas>
     <div id="ui-root"></div>
