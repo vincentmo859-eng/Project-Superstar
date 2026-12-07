@@ -5616,7 +5616,7 @@ function fullAcquire(e,q){
  }
  if(f.offside.has(q)){fullRestart(e,'Offside',1-q.team,b.pos.x,b.pos.z);return false;}
  f.offside.clear();f.exempt=false;f.restartPending=false;f.owner=q;f.lastTeam=q.team;f.aiKick=.45;f.tackleTime=.5;
- if(q.team===0)fullSelect(e,q);else fullSelect(e,fullClosest(f.home.filter(a=>!a.keeper),b.pos));
+ if(q.team===0)fullSelect(e,q);else fullSelect(e,fullClosest(f.home.filter(a=>!a.keeper),b.pos));if(q.keeper)fullNotice(e,'KEEPER CLAIMS THE BALL');
  return true;
 }
 function fullChallenge(e,q){
@@ -5662,6 +5662,20 @@ function laneClearance(from,to,opponents){
  }
  return clearance;
 }
+function keeperPlan(q,b,owner,opp,sign){
+ const depth=b.pos.z*sign,dist=fullGap(q.pos,b.pos);
+ const nearest=Math.min(...opp.map(a=>fullGap(a.pos,b.pos)));
+ let x=clamp(b.pos.x*.19,-3.6,3.6),z=-49.5+clamp((depth+45)*.09,0,4),pace=4.1,mode='set';
+ const inside=depth<-35&&Math.abs(b.pos.x)<18;
+ const loose=!owner&&inside&&b.pos.y<1.6&&dist<15&&b.vel.length()<16&&dist/7<nearest/5.8+.4;
+ const oneOnOne=owner&&owner.team!==q.team&&depth<-40&&Math.abs(b.pos.x)<12&&dist<9.5;
+ if(loose||oneOnOne){x=clamp(b.pos.x+b.vel.x*.12,-15,15);z=clamp(depth+b.vel.z*sign*.12,-51,-34);pace=7.2;mode='rush';}
+ else if(!owner&&b.vel.z*sign<-2&&depth<-26){
+  const eta=(-51-depth)/(b.vel.z*sign);
+  if(eta>0&&eta<1.5){x=clamp(b.pos.x+b.vel.x*eta,-4.5,4.5);z=-50.4;pace=6.4;mode='save';}
+ }
+ return {x,z,pace,mode};
+}
 function planTeamAI(e,Vec){
  const f=e.full,b=e.physics,owner=f.owner,difficulty=clamp(Number(e.scenario.difficulty)||2,1,4);
  for(let team=0;team<2;team++){
@@ -5677,10 +5691,8 @@ function planTeamAI(e,Vec){
   for(const q of list){
    const hx=q.home.x,hz=q.home.z*sign,ballZ=b.pos.z*sign;
    let x=hx,z=hz,pace=4.1;
-   if(q.keeper){
-    x=clamp(b.pos.x*.15,-3.1,3.1);z=-49.5+clamp((ballZ+35)*.035,0,2.5);
-    if(!owner&&b.vel.z*sign<-2&&ballZ<-28){const eta=(-50-ballZ)/(b.vel.z*sign);if(eta>0&&eta<1.5){x=clamp(b.pos.x+b.vel.x*eta,-4.5,4.5);pace=5.7;}}
-    if(!owner&&ballZ<-43&&fullGap(q.pos,b.pos)<5&&b.vel.length()<6){x=b.pos.x;z=ballZ;pace=5.5;}
+   if(q.keeper&&q!==owner){
+    const k=keeperPlan(q,b,owner,opp,sign);x=k.x;z=k.z;pace=k.pace;q.keeperMode=k.mode;
    }else if(q===owner){
     // Compare open forward and diagonal lanes; avoid running directly into defenders.
     let best=-Infinity;
@@ -5694,18 +5706,25 @@ function planTeamAI(e,Vec){
     x=pred.x;z=pred.z*sign;pace=5.3+difficulty*.32;
     if(defending&&fullGap(q.pos,b.pos)<2.3){const dx=q.pos.x-b.pos.x,dz=q.pos.z-b.pos.z,n=Math.hypot(dx,dz)||1;x=b.pos.x+dx/n*.85;z=(b.pos.z+dz/n*.85)*sign;}
    }else if(attacking){
-    // Preserve width and depth; only forwards make selective runs beyond the carrier.
-    x=hx+b.pos.x*.14;z=hz+ballZ*.53+7;
-    if(hz>-12&&Math.abs(hx)>12)x=clamp(hx*1.32+b.pos.x*.08,-30,30);
-    if(hz>-8&&q!==owner&&Math.abs(q.pos.x-b.pos.x)<22&&ballZ> -12){
-     z=Math.max(z,Math.min(ballZ+11,line-1.25));pace=5.5;
-    }else if(hz>-23&&hz<-8){z=Math.max(z,ballZ-9);pace=4.8;}
+    const role=q.matchRole,side=Math.sign(hx)||1;
+    x=hx+b.pos.x*.12;z=hz+ballZ*.50+6;
+    if(role==='CB'){x=hx*.85+b.pos.x*.18;z=Math.min(ballZ-16,z);pace=3.8;}
+    else if(role==='FB'){x=side*28;z=Math.min(ballZ+(Math.sign(b.pos.x)===side?9:-9),line-2);pace=Math.sign(b.pos.x)===side?6.1:4.5;}
+    else if(role==='DM'){x=b.pos.x*.42;z=ballZ-12;pace=4.6;}
+    else if(role==='CM'){x=hx*.72+b.pos.x*.22;z=ballZ+(Math.sign(hx)===Math.sign(b.pos.x)?-5:5);pace=4.8;}
+    else if(role==='WG'){x=side*(ballZ>28?18:29);z=Math.min(ballZ+10,line-1.4);pace=6.3;}
+    else if(role==='ST'){x=clamp(b.pos.x*.26,-9,9);z=Math.min(ballZ+14,line-1.3);pace=6.1;}
     z=Math.min(z,Math.max(ballZ,line-1.1));
    }else{
-    // Compact defensive block and a single covering player behind the presser.
-    x=hx*.76+b.pos.x*.29;z=hz+ballZ*.46-4;
-    if(defending&&q===ordered[1]){x=b.pos.x*.62+hx*.38;z=Math.min(ballZ-5,z+4);pace=4.9;}
-    if(hz<-27)z=Math.min(z,ballZ-6);
+    const role=q.matchRole;
+    x=hx*.78+b.pos.x*.25;z=hz+ballZ*.45-5;
+    if(role==='CB'){z=Math.min(ballZ-7,z);x=hx*.8+b.pos.x*.27;pace=4.5;}
+    if(role==='FB'){x=clamp(hx*.85+b.pos.x*.25,-29,29);z=Math.min(ballZ-4,z);pace=5.2;}
+    if(role==='DM'){x=b.pos.x*.58;z=ballZ-8;pace=5.0;}
+    if(role==='CM'){z=Math.min(ballZ-3,z);pace=4.7;}
+    if(role==='WG'){z=Math.max(-27,Math.min(ballZ-1,z));pace=5.3;}
+    if(role==='ST'){z=Math.max(-15,Math.min(ballZ+5,z));pace=4.0;}
+    if(defending&&q===ordered[1]){x=b.pos.x*.62+hx*.38;z=Math.min(ballZ-5,z+4);pace=5.2;}
    }
    x=clamp(x,-32,32);z=clamp(z,-51,50)*sign;
    if(!q.goal)q.goal=new Vec(x,0,z);else q.goal.lerp(new Vec(x,0,z),.55);
@@ -5778,9 +5797,16 @@ function fullTick(e,dt,Vec,Sound,pitch){
   }
  }
  if(f.review)return;
+ if(f.owner){
+  const k=fullTeam(f,1-f.owner.team).find(q=>q.keeper);
+  if(k&&k.keeperMode==='rush'&&f.tackleTime<=0&&fullGap(k.pos,b.pos)<.85&&Math.abs(b.pos.x)<20.16&&b.pos.z*(k.team===0?1:-1)<-36){
+   if(fullAcquire(e,k))controlledBall(b,k,k.team===0?e.pad:null,dt,pitch.BALL_RADIUS);
+  }
+ }
+ if(f.review)return;
  if(!f.owner&&b.pos.y<1.3){
   const q=fullClosest(f.all.filter(a=>!(a===f.lastKicker&&f.kickGrace>0)),b.pos);
-  if(q&&fullGap(q.pos,b.pos)<(q.keeper?.88:.66)&&b.vel.clone().sub(q.vel).length()<(q.keeper?25:12)){
+  if(q&&fullGap(q.pos,b.pos)<(q.keeper?1.15:.66)&&b.vel.clone().sub(q.vel).length()<(q.keeper?29:12)){
    if(fullAcquire(e,q)){controlledBall(b,q,q.team===0?e.pad:null,dt,pitch.BALL_RADIUS);}if(f.review)return;
   }
  }
@@ -5926,15 +5952,15 @@ function createMatchPad(app){
 function installControls(app) {
   app.startQuickPlay=function(){
     const e=g({homeId:this.quickPlayConfig.homeId,awayId:this.quickPlayConfig.awayId,weather:this.quickPlayConfig.weather,difficulty:Number(this.quickPlayConfig.difficulty),type:'open-play',title:'Full Match',targetGoals:1});
-    e.type='open-play';e.title='FULL MATCH · 3.8';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
+    e.type='open-play';e.title='FULL MATCH · 3.9';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
     const shape=[[-21,-33],[-8,-35],[8,-35],[21,-33],[-17,-17],[0,-19],[17,-17],[-20,-5],[0,-2],[20,-5]];
     e.attackers=[{x:0,z:-49,role:'keeper'},...shape.map(([x,z])=>({x,z,role:'outfield'}))];
     e.defenders=shape.map(([x,z])=>({x:-x,z:-z,role:'outfield'}));
     this.activeSession={kind:'quickplay',scenario:e,userGoals:0,aiGoals:0};this.matchEventState={stage:1,aerial:false,carrierName:'',telemetry:null,outcome:null};this.screen='match';
     this.engine.loadScenario(e,{mode:'fullmatch',customClubs:this.customClubs});
     const en=this.engine,home=en.attackers,away=[...en.defenders,en.gk];
-    home.forEach((q,i)=>{q.team=0;q.keeper=i===0;q.home=q.pos.clone();});
-    away.forEach((q,i)=>{q.team=1;q.keeper=i===away.length-1;q.home=q.pos.clone();});
+    home.forEach((q,i)=>{q.team=0;q.keeper=i===0;q.home=q.pos.clone();q.matchRole=['GK','FB','CB','CB','FB','CM','DM','CM','WG','ST','WG'][i];});
+    away.forEach((q,i)=>{q.team=1;q.keeper=i===away.length-1;q.home=q.pos.clone();q.matchRole=['FB','CB','CB','FB','CM','DM','CM','WG','ST','WG','GK'][i];});
     en.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));en.renderer.shadowMap.enabled=false;en.full={app:this,home,away,all:[...home,...away],owner:null,lastTeam:0,clock:0,half:false,done:false,score:[0,0],offside:new Set(),exempt:false,delay:0,notice:'',noticeTime:0,aiTime:0,aiKick:0,tackleTime:0,uiTime:0,animTime:0};
     en.gesture.enabled=false;en.state='AIMING';en.physics.bodies=[];
     fullRestart(en,'Kick-off',0,0,0,true);this.render();
@@ -6025,7 +6051,7 @@ installPhysics(Lu,W,Z);installGestures(zu,W);installGameplay(Bu,W,Q,Z);installCo
 @media(max-height:500px){.hud-hint.pad-options{bottom:4px;padding:2px}.pad-options label{font-size:10px}}
 </style>
 <script>if(location.protocol!=="file:")document.write('<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./apple-touch-icon.png">')</script></head>
-<body data-build="3.8-curve"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 3.8 · CURVE PHYSICS</div>
+<body data-build="3.9-role-ai"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 3.9 · ROLE AI</div>
   <div id="app">
     <canvas id="game-canvas" aria-label="3D Football Pitch"></canvas>
     <div id="ui-root"></div>
