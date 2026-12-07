@@ -5188,7 +5188,7 @@ function installGameplay(Engine,Vec,Sound,pitch) {
     for(const q of all){q.pos.x=clamp(q.pos.x,-33.7,33.7);q.pos.z=clamp(q.pos.z,-52.2,52.2);}
   }
   proto.loadScenario=function(scenario,opts){
-    this.pad?.reset();this.manualReceiver=null;this.switchUntil=0;this.lastRing=null;this.windup=null;this.queued=null;this.returnRunner=null;this.touchTarget=null;
+    this.pad?.reset();this.manualReceiver=null;this.switchUntil=0;this.lastRing=null;this.defControl=0;this.defOwner=null;this.windup=null;this.queued=null;this.returnRunner=null;this.touchTarget=null;
     this.aiClock=0;this.accumulator=0;this.receiver=null;this.replayClock=0;this.gesture.incoming=false;
     load.call(this,scenario,opts);
     this.physics.bodies=[];
@@ -5277,9 +5277,34 @@ function installGameplay(Engine,Vec,Sound,pitch) {
         if(team==='attack'){if(e.state!=='IN_FLIGHT')return false;return arrival(e,p,normal);}
         const speed=b.vel.clone().sub(p.vel).length();p.cool=.18;
         if(team==='keeper')e.gkSaved=true;
-        if(speed<4.2 && b.pos.y<1.2){
+        if(team==='keeper' && speed<4.2 && b.pos.y<1.2){
           e._finishOutcome(false,team==='keeper'?'Keeper gathers':'Defender wins possession');
           b.vel.copy(p.vel).multiplyScalar(.25);return true;
+        }
+        if(team==='defence'){
+          const carrier=e.attackers[e.activeCarrierIdx];
+          const controlled=e.state==='AIMING'||e.state==='WINDUP';
+          const close=carrier&&Math.hypot(carrier.pos.x-b.pos.x,carrier.pos.z-b.pos.z)<1.15;
+          const inward=Math.max(0,-b.vel.clone().sub(p.vel).dot(normal));
+          const facing=new Vec(Math.sin(p.rig.group.rotation.y),0,Math.cos(p.rig.group.rotation.y));
+          const toBall=b.pos.clone().sub(p.pos);toBall.y=0;toBall.normalize();
+          const aligned=facing.dot(toBall)>.45;
+          // A brush is not possession loss. Only a well-positioned challenge can dislodge a controlled ball.
+          if(controlled&&close&&b.pos.y<.55){
+            const toDef=p.pos.clone().sub(carrier.pos);toDef.y=0;toDef.normalize();
+            const carrierToBall=b.pos.clone().sub(carrier.pos);carrierToBall.y=0;carrierToBall.normalize();
+            const exposed=toDef.dot(carrierToBall)>.35;
+            if(!aligned||!exposed||inward<2.3){
+              b.vel.addScaledVector(normal,Math.min(.65,inward*.22));return true;
+            }
+            b.vel.addScaledVector(normal,Math.min(3.2,inward*.65));
+            return true;
+          }
+          // Interceptions remain loose balls unless a defender has sustained control.
+          if(speed<3.2&&b.pos.y<.45&&aligned){
+            b.vel.multiplyScalar(.55).addScaledVector(p.vel,.2);
+            return true;
+          }
         }
         Sound.playKick(.35);return false;
       }};
@@ -5311,7 +5336,7 @@ function installGameplay(Engine,Vec,Sound,pitch) {
             const lead=pad.sprint?.72:.48;
             const vx=q.vel.x+(q.pos.x+pad.dx*lead-b.pos.x)*4;
             const vz=q.vel.z+(q.pos.z+pad.dz*lead-b.pos.z)*4;
-            const impulse=new Vec(vx-b.vel.x,0,vz-b.vel.z).clampLength(0,4.5);
+            const impulse=new Vec(vx-b.vel.x,0,vz-b.vel.z).clampLength(0,5.2);
             b.vel.add(impulse);b.active=true;q.cool=pad.sprint?.09:.065;
           }
         }
@@ -5390,9 +5415,18 @@ function installGameplay(Engine,Vec,Sound,pitch) {
       }
     }
     const before=e.state;
+    if(flight && !b.scored && b.pos.y<.45 && b.vel.length()<3.4){
+      const nearest=e.defenders.reduce((best,d)=>!best||d.pos.distanceToSquared(b.pos)<best.pos.distanceToSquared(b.pos)?d:best,null);
+      const attackGap=spacing(b.pos,e.attackers);
+      if(nearest && nearest.pos.distanceTo(b.pos)<.72 && attackGap>1.1){
+        if(e.defOwner!==nearest){e.defOwner=nearest;e.defControl=0;}
+        e.defControl+=dt;
+        if(e.defControl>.68){e._finishOutcome(false,'Defender wins possession');return;}
+      }else{e.defControl=Math.max(0,(e.defControl||0)-dt*3);e.defOwner=null;}
+    }else{e.defControl=0;e.defOwner=null;}
     if(b.active)e._stepPhysicsAndCheckSave(dt,false);
     if(e.state==='IN_FLIGHT'&&e.replayClock++%2===0)e._recordReplayFrame();
-    if(e.state==='AIMING' && b.active && p.pos.distanceTo(b.pos)>1.65 && before==='AIMING'){
+    if(e.state==='AIMING' && b.active && p.pos.distanceTo(b.pos)>(e.pad?.amount>0?2.15:1.85) && before==='AIMING'){
       e.state='IN_FLIGHT';e.gesture.incoming=true;e.stateTimer=.5;e.aiClock=0;
     }
     if(['AIMING','IN_FLIGHT','WINDUP'].includes(e.state)&&(Math.abs(b.pos.x)>34.2||Math.abs(b.pos.z)>52.8))
@@ -5586,7 +5620,7 @@ installPhysics(Lu,W,Z);installGestures(zu,W);installGameplay(Bu,W,Q,Z);installCo
 @media(max-height:500px){.hud-hint.pad-options{bottom:4px;padding:2px}.pad-options label{font-size:10px}}
 </style>
 <script>if(location.protocol!=="file:")document.write('<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="../apple-touch-icon.png">')</script></head>
-<body data-build="2.2-controls">
+<body data-build="2.3-contact">
   <div id="app">
     <canvas id="game-canvas" aria-label="3D Football Pitch"></canvas>
     <div id="ui-root"></div>
