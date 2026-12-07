@@ -5334,18 +5334,11 @@ function installGameplay(Engine,Vec,Sound,pitch) {
         movePlayer(q,q.pos.x+pad.dx*3,q.pos.z+pad.dz*3,speed,dt,Vec);
         if(!flight){
           e.touchTarget=null;
-          const gap=Math.hypot(b.pos.x-q.pos.x,b.pos.z-q.pos.z);
-          if(gap<1.35 && b.pos.y<.5){
-            const lead=pad.sprint?.45:.32;
-            const vx=q.vel.x+(q.pos.x+pad.dx*lead-b.pos.x)*18;
-            const vz=q.vel.z+(q.pos.z+pad.dz*lead-b.pos.z)*18;
-            const impulse=new Vec(vx-b.vel.x,0,vz-b.vel.z).multiplyScalar(1-Math.exp(-dt*28)).clampLength(0,95*dt);
-            b.vel.add(impulse);b.vel.y=0;b.active=true;
-          }
+          controlledBall(b,q,pad,dt,pitch.BALL_RADIUS);
         }
       } else if(controlled && !flight && !setPiece && !e.windup && !e.touchTarget && e.pad){
         movePlayer(q,q.pos.x,q.pos.z,0,dt,Vec);
-        if(Math.hypot(b.pos.x-q.pos.x,b.pos.z-q.pos.z)<1.1 && b.pos.y<.4)b.vel.multiplyScalar(Math.exp(-dt*9));
+        controlledBall(b,q,e.pad,dt,pitch.BALL_RADIUS);
       } else if(q!==p||flight){
         if(q.goal&&(!setPiece||flight))movePlayer(q,q.goal.x,q.goal.z,q===e.receiver?7.1:4.1,dt,Vec);
       } else {
@@ -5469,6 +5462,21 @@ function installGameplay(Engine,Vec,Sound,pitch) {
 }
 
 
+function controlledBall(ball,carrier,pad,dt,radius){
+ const speed=Math.hypot(carrier.vel.x,carrier.vel.z);
+ const moving=pad?.amount>.035;
+ const angle=moving?Math.atan2(pad.dx,pad.dz):speed>.25?Math.atan2(carrier.vel.x,carrier.vel.z):carrier.rig.group.rotation.y;
+ const lead=speed>6?.62:speed>.25?.43:.36;
+ // Small alternating touches at running cadence, bounded to the foot.
+ const phase=(carrier.dribblePhase||0)+dt*speed*2.2;carrier.dribblePhase=phase;
+ const lateral=speed>.25?Math.sin(phase)*.055:0;
+ const x=carrier.pos.x+Math.sin(angle)*lead+Math.cos(angle)*lateral;
+ const z=carrier.pos.z+Math.cos(angle)*lead-Math.sin(angle)*lateral;
+ ball.pos.set(x,radius,z);
+ ball.vel.set(carrier.vel.x,0,carrier.vel.z);
+ if(speed<.12)ball.vel.set(0,0,0);
+ ball.spin.set(0,0,0);ball.active=false;ball.scored=false;
+}
 function fullGap(a,b){return Math.hypot(a.x-b.x,a.z-b.z);}
 function fullTeam(f,t){return t===0?f.home:f.away;}
 function fullClosest(list,pos,except){return list.filter(q=>q!==except).reduce((best,q)=>!best||fullGap(q.pos,pos)<fullGap(best.pos,pos)?q:best,null);}
@@ -5551,7 +5559,7 @@ function fullChallenge(e,q){
   fullRestart(e,box?'Penalty':'Free kick',o.team,box?0:b.pos.x,box?sign*41.5:b.pos.z);return;
  }
  if(facing>.05&&side.dot(shield)>-.2){
-  q.rig.triggerKick('kick');b.vel.addScaledVector(toBall,2.0);f.owner=null;f.lastTeam=q.team;f.offside.clear();f.kickGrace=.1;f.lastKicker=o;fullNotice(e,'Ball won · play continues');
+  q.rig.triggerKick('kick');b.vel.addScaledVector(toBall,2.0);b.active=true;f.owner=null;f.lastTeam=q.team;f.offside.clear();f.kickGrace=.1;f.lastKicker=o;fullNotice(e,'Ball won · play continues');
  }
 }
 function fullInput(e,button,power){
@@ -5564,7 +5572,7 @@ function fullInput(e,button,power){
   const q=e.attackers[e.activeCarrierIdx];
   if(button==='Shoot'){f.pressUntil=e.simTime+.55;f.tackleUntil=e.simTime+.55;fullChallenge(e,q);}
   else if(button==='Pass'||button==='Through'){fullSelect(e,fullClosest(f.home.filter(a=>!a.keeper),e.physics.pos));f.pressUntil=e.simTime+.85;fullChallenge(e,e.attackers[e.activeCarrierIdx]);}
-  else if(button==='Lob'&&fullGap(q.pos,e.physics.pos)<.9&&e.physics.pos.y<.65){e.physics.vel.set(q.pos.x*.12,4,17);f.owner=null;f.lastTeam=0;f.offside.clear();f.kickGrace=.25;f.lastKicker=q;Q.playKick(.5);}
+  else if(button==='Lob'&&fullGap(q.pos,e.physics.pos)<.9&&e.physics.pos.y<.65){e.physics.vel.set(q.pos.x*.12,4,17);e.physics.active=true;f.owner=null;f.lastTeam=0;f.offside.clear();f.kickGrace=.25;f.lastKicker=q;Q.playKick(.5);}
   return;
  }
  if(f.owner?.team===0){fullSelect(e,f.owner);if(!fullKick(e,f.owner,button,power)){f.buffer={button,power,until:e.simTime+1.5};e.pad?.notify?.(button.toUpperCase()+' QUEUED');}}
@@ -5610,31 +5618,23 @@ function fullTick(e,dt,Vec,Sound,pitch){
  resolveFullContacts(f.all);
  f.animTime+=dt;if(f.animTime>=1/60){for(const q of f.all)q.rig.update(f.animTime,q.vel.length());f.animTime=0;}
  if(f.restartPending){b.vel.set(0,0,0);if(owner)owner.vel.set(0,0,0);return;}
- if(owner){
-  const gap=fullGap(owner.pos,b.pos);
-  if(gap>1.6||b.pos.y>.9){f.owner=null;}
-  else{
-   const angle=owner.vel.lengthSq()>.35?Math.atan2(owner.vel.x,owner.vel.z):owner.rig.group.rotation.y,lead=owner.vel.length()>6?.43:.31;
-   const dest=owner.pos.clone().add(new Vec(Math.sin(angle)*lead,0,Math.cos(angle)*lead));
-   // Critically damped relative ball control, with velocity feed-forward.
-   const error=dest.sub(b.pos);error.y=0;
-   const desired=owner.vel.clone().addScaledVector(error,18);desired.y=0;
-   const relative=desired.sub(b.vel);relative.y=0;
-   b.vel.add(relative.multiplyScalar(1-Math.exp(-dt*28)).clampLength(0,dt*95));
-   b.vel.y=0;b.spin.multiplyScalar(Math.exp(-dt*12));b.active=true;
-   if(owner.vel.lengthSq()<.025&&error.lengthSq()<.006)b.vel.set(0,0,0);
-   if(owner.team===1&&f.aiKick<=0){
-    const goalDistance=52.5+owner.pos.z,pressure=spacing(owner.pos,f.home);
-    if(goalDistance<20&&Math.abs(owner.pos.x)<17)fullKick(e,owner,'Shoot',.65,true);
-    else if(pressure<2.2||owner.keeper||Math.sin(f.clock*5+owner.pos.z)>.89)fullKick(e,owner,'Pass',.52,true);
-   }
-   if(f.owner===owner&&owner.team===0){const defender=fullClosest(f.away.filter(q=>!q.keeper),b.pos);if(defender)fullChallenge(e,defender);}
+ if(f.owner){
+  const carrier=f.owner;
+  controlledBall(b,carrier,carrier.team===0?e.pad:null,dt,pitch.BALL_RADIUS);
+  if(carrier.team===1&&f.aiKick<=0){
+   const goalDistance=52.5+carrier.pos.z,pressure=spacing(carrier.pos,f.home);
+   if(goalDistance<20&&Math.abs(carrier.pos.x)<17)fullKick(e,carrier,'Shoot',.65,true);
+   else if(pressure<2.2||carrier.keeper||Math.sin(f.clock*5+carrier.pos.z)>.89)fullKick(e,carrier,'Pass',.52,true);
+  }
+  if(f.owner===carrier&&carrier.team===0){
+   const defender=fullClosest(f.away.filter(q=>!q.keeper),b.pos);
+   if(defender)fullChallenge(e,defender);
   }
  }
  if(!f.owner&&b.pos.y<1.3){
   const q=fullClosest(f.all.filter(a=>!(a===f.lastKicker&&f.kickGrace>0)),b.pos);
   if(q&&fullGap(q.pos,b.pos)<(q.keeper?.88:.66)&&b.vel.clone().sub(q.vel).length()<(q.keeper?25:12)){
-   if(fullAcquire(e,q)){b.vel.lerp(q.vel,.85);b.vel.y=0;b.spin.multiplyScalar(.2);b.active=true;}
+   if(fullAcquire(e,q)){controlledBall(b,q,q.team===0?e.pad:null,dt,pitch.BALL_RADIUS);}
   }
  }
  const negativePosts=f.negativePosts||([[-pitch.GOAL_HALF_W,0,-pitch.HALF_L], [pitch.GOAL_HALF_W,0,-pitch.HALF_L]].map(([x,y,z])=>({a:new Vec(x,y,z),b:new Vec(x,pitch.GOAL_H,z),r:.06,frame:true})));
@@ -5777,7 +5777,7 @@ function createMatchPad(app){
 function installControls(app) {
   app.startQuickPlay=function(){
     const e=g({homeId:this.quickPlayConfig.homeId,awayId:this.quickPlayConfig.awayId,weather:this.quickPlayConfig.weather,difficulty:Number(this.quickPlayConfig.difficulty),type:'open-play',title:'Full Match',targetGoals:1});
-    e.type='open-play';e.title='FULL MATCH · 3.4';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
+    e.type='open-play';e.title='FULL MATCH · 3.5';e.objective='90-minute football · 11 vs 11';e.minute=0;e.scoreHome=0;e.scoreAway=0;e.ball={x:0,z:0};
     const shape=[[-21,-33],[-8,-35],[8,-35],[21,-33],[-17,-17],[0,-19],[17,-17],[-20,-5],[0,-2],[20,-5]];
     e.attackers=[{x:0,z:-49,role:'keeper'},...shape.map(([x,z])=>({x,z,role:'outfield'}))];
     e.defenders=shape.map(([x,z])=>({x:-x,z:-z,role:'outfield'}));
@@ -5873,7 +5873,7 @@ installPhysics(Lu,W,Z);installGestures(zu,W);installGameplay(Bu,W,Q,Z);installCo
 @media(max-height:500px){.hud-hint.pad-options{bottom:4px;padding:2px}.pad-options label{font-size:10px}}
 </style>
 <script>if(location.protocol!=="file:")document.write('<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="../apple-touch-icon.png">')</script></head>
-<body data-build="3.4-dribbling"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 3.4 · DRIBBLING</div>
+<body data-build="3.5-possession"><div id="build-tag" style="position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:7;color:#c8e6d8;background:#0b0e14c9;padding:3px 9px;border-radius:8px;font:700 10px system-ui;pointer-events:none">SUPERSTAR 3.5 · POSSESSION</div>
   <div id="app">
     <canvas id="game-canvas" aria-label="3D Football Pitch"></canvas>
     <div id="ui-root"></div>
